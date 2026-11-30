@@ -6,6 +6,11 @@
 
 - **Ready for the Home Assistant Marketplace** (Home Assistant 2026.11 replaced HACS with it). The integration ships its icon and logo in its own `brand/` folder, so the Marketplace shows them before install. The README explains installing through the Marketplace; HACS on Home Assistant 2026.9 and 2026.10 still works as before, and HACS installations move to the Marketplace by themselves.
 
+### Fixed
+
+- **Blueprints no longer use the deprecated `config_entries` device attribute** (warning since Home Assistant 2026.8, error from 2027.8). *Charge target*, *Charge until full* and *FastCharge / FullCharge control* now read `config_entry_id` and require Home Assistant 2026.9, like the integration. Re-import them to get the update.
+- The *LED brightness* number uses `UnitOfRatio.PERCENTAGE` instead of the deprecated `PERCENTAGE` constant. The unit is still `%`, so history and statistics are unchanged.
+
 ### Development
 
 - **Dependency updates come from Renovate instead of Dependabot** (`.github/renovate.json5`, [#145](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/145)). Same rules as before (weekly, 7-day release age, 2 days for patches, auto-merge for patch and minor), plus a *Dependency Dashboard* issue.
