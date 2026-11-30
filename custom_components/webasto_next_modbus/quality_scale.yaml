@@ -3,10 +3,10 @@ rules:
   action-setup: done
   appropriate-polling: done
   brands:
-    status: exempt
+    status: done
     comment: >-
-      Custom (HACS) integration; brand assets live with the HACS repository,
-      not in the Home Assistant brands repository.
+      Custom integration: icon and logo ship in the integration's own
+      brand/ folder (Home Assistant 2026.3+), as the Marketplace expects.
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done

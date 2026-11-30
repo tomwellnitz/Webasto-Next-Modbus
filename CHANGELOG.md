@@ -1,6 +1,10 @@
 # Changelog
 
-## [Unreleased] - Renovate instead of Dependabot
+## [Unreleased] - Ready for the Home Assistant Marketplace
+
+### Changed
+
+- **Ready for the Home Assistant Marketplace** (Home Assistant 2026.11 replaced HACS with it). The integration ships its icon and logo in its own `brand/` folder, so the Marketplace shows them before install. The README explains installing through the Marketplace; HACS on Home Assistant 2026.9 and 2026.10 still works as before, and HACS installations move to the Marketplace by themselves.
 
 ### Development
 

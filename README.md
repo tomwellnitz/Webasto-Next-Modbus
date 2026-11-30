@@ -4,7 +4,7 @@ Monitor and control Webasto Next and Ampure / Webasto Unite wallboxes in Home As
 
 [![Release](https://img.shields.io/github/v/release/tomwellnitz/Webasto-Next-Modbus?display_name=release)](https://github.com/tomwellnitz/Webasto-Next-Modbus/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/tomwellnitz/Webasto-Next-Modbus/ci.yaml?branch=main)](https://github.com/tomwellnitz/Webasto-Next-Modbus/actions/workflows/ci.yaml)
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange)](https://hacs.xyz)
+[![Marketplace](https://img.shields.io/badge/Marketplace-custom_repository-orange)](https://www.home-assistant.io/integrations/marketplace/)
 [![License](https://img.shields.io/github/license/tomwellnitz/Webasto-Next-Modbus.svg)](LICENSE)
 [![Maintenance](https://img.shields.io/maintenance/yes/2026.svg)](https://github.com/tomwellnitz/Webasto-Next-Modbus/commits/main)
 
@@ -36,17 +36,23 @@ The wallbox must be reachable over Modbus TCP (default port `502`). The REST API
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (Home Assistant 2026.11 or newer, recommended)
 
-[![Open your Home Assistant instance and open this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=tomwellnitz&repository=Webasto-Next-Modbus&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=tomwellnitz&repository=Webasto-Next-Modbus&category=integration)
 
-Or add it manually:
+Or add it by hand:
 
-1. In HACS, open the three-dot menu and choose **Custom repositories**.
-1. Add `https://github.com/tomwellnitz/Webasto-Next-Modbus` with category **Integration**.
-1. Install **Webasto Next** and restart Home Assistant.
+1. Go to **Settings → Marketplace** and select **Add from link** in the upper-right corner.
+1. Enter `tomwellnitz/Webasto-Next-Modbus` under **GitHub link** and select **Add**. Adding a repository that is not in the Marketplace catalog needs a GitHub connection.
+1. Open **Webasto Next / Unite**, select **Install** and confirm. No restart is needed: the setup opens right away. Updates appear under **Settings → Updates** and need a restart.
 
-To test upcoming changes, enable **Show beta versions** on the integration in HACS.
+To test upcoming changes, enable the **Pre-release** switch on the repository's device under **Settings → Devices & services → Marketplace** (the entity is disabled by default, so enable it first).
+
+Installations made with HACS move to the Marketplace by themselves when you update Home Assistant to 2026.11.
+
+### HACS (Home Assistant 2026.9 and 2026.10)
+
+The button above opens HACS on these versions. Or, in HACS, open the three-dot menu, choose **Custom repositories**, add `https://github.com/tomwellnitz/Webasto-Next-Modbus` with category **Integration**, install **Webasto Next / Unite** and restart Home Assistant. For upcoming changes, enable **Show beta versions** on the integration.
 
 ### Manual
 
@@ -56,7 +62,7 @@ To test upcoming changes, enable **Show beta versions** on the integration in HA
 ### Removal
 
 1. Go to **Settings → Devices & Services → Webasto Next / Unite**, open the **⋮** menu on the entry and choose **Delete**. This removes the device, its entities and stored credentials.
-1. If you installed via HACS, optionally remove the repository from HACS; for a manual install, delete `custom_components/webasto_next_modbus/`. Restart Home Assistant.
+1. If you installed via the Marketplace or HACS, remove it there as well; for a manual install, delete `custom_components/webasto_next_modbus/`. Restart Home Assistant.
 
 ## Configuration
 
@@ -144,7 +150,7 @@ REST API services (when enabled):
 
 ## Automations and blueprints
 
-The repository ships five blueprints. HACS does not install blueprints, so import the ones you want with the **Import** links (or *Settings → Automations & Scenes → Blueprints → Import blueprint* with the file's GitHub URL); they then appear under **Blueprints**:
+The repository ships five blueprints. The Marketplace (like HACS) does not install blueprints, so import the ones you want with the **Import** links (or *Settings → Automations & Scenes → Blueprints → Import blueprint* with the file's GitHub URL); they then appear under **Blueprints**:
 
 - **FastCharge / FullCharge control** — start or stop charging from `input_boolean` toggles. [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftomwellnitz%2FWebasto-Next-Modbus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwebasto_next_modbus%2Ffastcharge_fullcharge.yaml)
 - **Charge target (kWh)** — charge a set amount of energy, then stop. [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftomwellnitz%2FWebasto-Next-Modbus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwebasto_next_modbus%2Fcharge_target.yaml)
