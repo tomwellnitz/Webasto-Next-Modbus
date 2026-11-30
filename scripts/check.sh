@@ -37,7 +37,11 @@ uv run codespell
 
 echo "📑 Formatting Markdown (mdformat)..."
 # Only tracked files: `mdformat .` would also walk .venv.
-mapfile -t markdown_files < <(git ls-files '*.md')
+# No `mapfile`: macOS still ships bash 3.2.
+markdown_files=()
+while IFS= read -r file; do
+  markdown_files+=("$file")
+done < <(git ls-files '*.md')
 if [ "$mode" = "check" ]; then
   uv run mdformat --check "${markdown_files[@]}"
 else
