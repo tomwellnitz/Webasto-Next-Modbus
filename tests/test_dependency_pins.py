@@ -1,7 +1,7 @@
 """The dev pins of the Modbus stack match Home Assistant's `modbus` integration.
 
 pytest-homeassistant does not install integration requirements, so the dev
-group pins modbus-connection / tmodbus itself (AGENTS.md § 5). This test fails
+group pins modbus-connection / tmodbus / pymodbus itself (AGENTS.md § 5). This test fails
 a dependency update that moves Home Assistant or the pins without the other.
 """
 
@@ -15,7 +15,7 @@ import homeassistant
 import pytest
 from homeassistant.const import __version__ as HA_VERSION
 
-PINNED = ("modbus-connection", "tmodbus")
+PINNED = ("modbus-connection", "pymodbus", "tmodbus")
 
 
 def _ha_modbus_requirements() -> dict[str, str]:

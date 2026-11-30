@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 import pytest
+from tmodbus.pdu import (
+    ReadHoldingRegistersPDU,
+    ReadInputRegistersPDU,
+    WriteMultipleRegistersPDU,
+    WriteSingleRegisterPDU,
+)
 
-from custom_components.webasto_next_modbus.const import SESSION_COMMAND_START_VALUE, get_register
+from custom_components.webasto_next_modbus.const import (
+    SESSION_COMMAND_START_VALUE,
+    SESSION_COMMAND_STOP_VALUE,
+    get_register,
+)
 from custom_components.webasto_next_modbus.hub import ModbusBridge
-from virtual_wallbox.server import VirtualWallboxDataBlock, VirtualWallboxDeviceContext
+from virtual_wallbox.server import VirtualWallboxRegisters, build_router
 from virtual_wallbox.simulator import (
     Scenario,
     VirtualWallboxUnit,
@@ -133,44 +143,45 @@ async def test_unite_serves_telemetry_only_as_input_registers() -> None:
         assert (await unite_bridge.async_read_data())["number_of_phases"] == 1
 
 
-def test_data_block_resolves_one_based_addresses() -> None:
-    """Data block should map 0-based addresses produced by Modbus contexts."""
+def test_registers_resolve_one_based_addresses() -> None:
+    """Without zero_mode, wire address N reads register N + 1."""
 
     scenario = build_default_scenario()
     state = scenario.create_state()
     state.apply_values({"charging_state": 1})
-    block = VirtualWallboxDataBlock(state, "input", zero_mode=False)
+    registers = VirtualWallboxRegisters(state, zero_mode=False)
 
-    assert block.getValues(1000, 1) == [1]
-
-
-def test_data_block_write_triggers_actions() -> None:
-    """Writing a holding register through the data block should apply actions."""
-
-    scenario = build_default_scenario()
-    state = scenario.create_state()
-    block = VirtualWallboxDataBlock(state, "holding", zero_mode=False)
-    block.setValues(5005, [SESSION_COMMAND_START_VALUE])
-
-    charging_state = state.read_block("input", 1001, 1)[0]
-    assert charging_state == 1
+    assert registers.read("input", 1000, 1) == [1]
 
 
-def test_device_context_uses_single_offset() -> None:
-    """Device context should not offset Modbus addresses twice."""
+def test_registers_write_triggers_actions() -> None:
+    """Writing a holding register applies the simulator's actions."""
 
     scenario = build_default_scenario()
     state = scenario.create_state()
-    state.apply_values({"charging_state": 1})
-    input_block = VirtualWallboxDataBlock(state, "input", zero_mode=False)
-    holding_block = VirtualWallboxDataBlock(state, "holding", zero_mode=False)
-    context = VirtualWallboxDeviceContext(
-        zero_mode=False,
-        input_block=input_block,
-        holding_block=holding_block,
-    )
+    registers = VirtualWallboxRegisters(state, zero_mode=False)
+    registers.write(5005, [SESSION_COMMAND_START_VALUE])
 
-    assert context.getValues(4, 1000, 1) == [1]
-
-    context.setValues(6, 5005, [SESSION_COMMAND_START_VALUE])
     assert state.read_block("input", 1001, 1)[0] == 1
+
+
+@pytest.mark.asyncio
+async def test_router_serves_reads_and_writes() -> None:
+    """The tmodbus router maps request PDUs onto the state, for any unit ID."""
+
+    scenario = build_default_scenario()
+    state = scenario.create_state()
+    router = build_router(state, zero_mode=True)
+    charging_state = get_register("charging_state").address
+    session_command = get_register("session_command").address
+
+    assert await router(255, ReadHoldingRegistersPDU(charging_state, 1)) == [0]
+
+    start = WriteSingleRegisterPDU(session_command, SESSION_COMMAND_START_VALUE)
+    assert await router(1, start) == SESSION_COMMAND_START_VALUE
+    assert await router(255, ReadHoldingRegistersPDU(charging_state, 1)) == [1]
+    assert await router(255, ReadInputRegistersPDU(charging_state, 1)) == [1]
+
+    stop = WriteMultipleRegistersPDU(session_command, [SESSION_COMMAND_STOP_VALUE])
+    assert await router(255, stop) == 1
+    assert await router(255, ReadHoldingRegistersPDU(charging_state, 1)) == [0]
