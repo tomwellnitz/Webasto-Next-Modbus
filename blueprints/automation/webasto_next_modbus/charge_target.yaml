@@ -6,6 +6,10 @@ blueprint:
     Requires an Input Number helper (for the target amount) and an Input Boolean
     helper (to activate the logic). Inspired by the work of @cdrfun.
   domain: automation
+  # device_attr(..., 'config_entry_id') needs 2026.8; 2026.9 is the
+  # integration's minimum.
+  homeassistant:
+    min_version: 2026.9.0
   input:
     webasto_device:
       name: Webasto Next / Unite wallbox
@@ -74,7 +78,7 @@ actions:
           - action: webasto_next_modbus.start_session
             data:
               config_entry_id: >-
-                {{ device_attr(webasto_device, 'config_entries')[0] }}
+                {{ device_attr(webasto_device, 'config_entry_id') }}
       - conditions:
           - condition: trigger
             id: "update"
@@ -90,7 +94,7 @@ actions:
           - action: webasto_next_modbus.stop_session
             data:
               config_entry_id: >-
-                {{ device_attr(webasto_device, 'config_entries')[0] }}
+                {{ device_attr(webasto_device, 'config_entry_id') }}
           - action: input_boolean.turn_off
             target:
               entity_id: !input active_switch_helper

@@ -6,6 +6,10 @@ blueprint:
     wallbox based on two helpers (e.g. input booleans). Inspired by the work
     of @cdrfun.
   domain: automation
+  # device_attr(..., 'config_entry_id') needs 2026.8; 2026.9 is the
+  # integration's minimum.
+  homeassistant:
+    min_version: 2026.9.0
   input:
     webasto_device:
       name: Webasto Next / Unite wallbox
@@ -61,7 +65,7 @@ actions:
         sequence:
           - action: webasto_next_modbus.start_session
             data:
-              config_entry_id: "{{ device_attr(webasto_device, 'config_entries')[0] }}"
+              config_entry_id: "{{ device_attr(webasto_device, 'config_entry_id') }}"
           - if:
               - "{{ reset_helpers }}"
             then:
@@ -74,7 +78,7 @@ actions:
         sequence:
           - action: webasto_next_modbus.stop_session
             data:
-              config_entry_id: "{{ device_attr(webasto_device, 'config_entries')[0] }}"
+              config_entry_id: "{{ device_attr(webasto_device, 'config_entry_id') }}"
           - if:
               - "{{ reset_helpers }}"
             then:
