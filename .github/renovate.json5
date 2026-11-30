@@ -1,0 +1,71 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['config:recommended'],
+  // Only what Dependabot covered before: pyproject.toml + uv.lock and the
+  // GitHub Actions workflows.
+  enabledManagers: ['pep621', 'github-actions'],
+  timezone: 'Europe/Berlin',
+  // Weekly. A Home Assistant patch release (a bump of pytest-homeassistant)
+  // still reaches the test environment within days: HA pins most transitive
+  // packages exactly, so its releases are the only way their security fixes
+  // get into uv.lock. Security updates ignore the schedule.
+  schedule: ['* 0-5 * * 1'],
+  // Wait a week after a release (2 days for patch releases, every HA patch
+  // release included): avoids same-week double bumps and gives upstream time
+  // to yank a bad version. Don't open a PR before that.
+  minimumReleaseAge: '7 days',
+  internalChecksFilter: 'strict',
+  prConcurrentLimit: 5,
+  packageRules: [
+    {
+      matchUpdateTypes: ['patch'],
+      minimumReleaseAge: '2 days',
+    },
+    {
+      matchManagers: ['pep621'],
+      groupName: 'python dependencies',
+      // Keep ranges as they are. Renovate's default would turn
+      // `modbus-connection>=4.10.0` or `aiohttp>=3.13.5` into tight ranges,
+      // which is exactly what broke users in #88. In-range updates only touch
+      // uv.lock; exact pins (`==`) are bumped in place.
+      rangeStrategy: 'update-lockfile',
+    },
+    {
+      matchManagers: ['github-actions'],
+      groupName: 'github actions',
+    },
+    {
+      // pytest-homeassistant is versioned like Home Assistant (2026.11.3) and
+      // pins the HA version the tests run against, so it is never ignored.
+      // modbus-connection / tmodbus are pinned to what HA's `modbus` manifest
+      // requires in that version (AGENTS.md § 5), so they share its group and
+      // PR. tests/test_dependency_pins.py fails the PR while the pins and HA
+      // disagree, which holds back auto-merge until both are in step.
+      // homeassistant itself (a `>=` range in the dev group) is locked to
+      // whatever pytest-homeassistant pins, so it must move in the same PR.
+      matchPackageNames: ['pytest-homeassistant', 'homeassistant', 'modbus-connection', 'tmodbus'],
+      groupName: 'home assistant test env',
+    },
+    {
+      // The production minimum stays at what the oldest supported Home
+      // Assistant ships; only the dev pin follows HA.
+      matchPackageNames: ['modbus-connection'],
+      matchDepTypes: ['project.dependencies'],
+      enabled: false,
+    },
+    {
+      // Only a dev dependency for the virtual_wallbox TCP simulator, which
+      // needs the 3.11 datastore API (#109).
+      matchPackageNames: ['pymodbus'],
+      matchUpdateTypes: ['major', 'minor'],
+      enabled: false,
+    },
+    {
+      // Auto-merge patch + minor once the required checks pass; majors are
+      // left for manual review. pytest-homeassistant is calendar-versioned:
+      // a monthly HA release is a minor bump, January's a major one.
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      automerge: true,
+    },
+  ],
+}
