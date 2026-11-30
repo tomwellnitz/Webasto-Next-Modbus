@@ -97,7 +97,7 @@ jobs:
         run: ./scripts/check.sh --check
 
       # Asset for manual installs: unzip into the Home Assistant config
-      # directory. HACS installs from the tagged source, not from this zip.
+      # directory. The Marketplace / HACS install from the tagged source, not from this zip.
       - name: Zip custom component
         run: |
           zip -r webasto_next_modbus.zip custom_components/webasto_next_modbus blueprints \

@@ -4,7 +4,7 @@ Welcome! This folder collects the human-facing documentation for the Webasto Nex
 
 ## Getting started
 
-- **User guide** – The top-level [`README.md`](../README.md) covers installation (HACS and manual), configuration, entity overviews, and troubleshooting tips.
+- **User guide** – The top-level [`README.md`](../README.md) covers installation (Marketplace, HACS and manual), configuration, entity overviews, and troubleshooting tips.
 - **Install** – The [Installation](../README.md#installation) section shows the fastest path from checkout to a running integration.
 
 ## Deep dives

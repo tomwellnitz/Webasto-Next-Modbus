@@ -12,6 +12,8 @@ body:
       label: Installation method
       description: How was the integration installed?
       options:
+        - Marketplace (stable release)
+        - Marketplace (pre-release)
         - HACS (stable release)
         - HACS (beta release)
         - Manual copy
@@ -22,8 +24,8 @@ body:
     id: version
     attributes:
       label: Integration version
-      description: Version number shown in the manifest or HACS entry (for example, 0.2.0).
-      placeholder: 0.2.0
+      description: Version number shown in the manifest, the Marketplace or HACS (for example, 2.0.0).
+      placeholder: 2.0.0
     validations:
       required: true
   - type: input
