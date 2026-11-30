@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] - Ready for the Home Assistant Marketplace
+## [2.0.1] - 2026-11-30 - Ready for the Home Assistant Marketplace
 
 ### Changed
 
