@@ -114,10 +114,10 @@ dev = [
     "homeassistant>=2026.9.0",
     "mdformat>=0.7.19",
     # Pinned to what Home Assistant's `modbus` integration requires in the HA
-    # version pytest-homeassistant pins (HA 2026.11.1), so the tests run the
-    # same connection code as production. Bump together with
-    # pytest-homeassistant, which does not install integration requirements,
-    # hence the explicit entries.
+    # version pytest-homeassistant pins, so the tests run the same connection
+    # code as production. pytest-homeassistant does not install integration
+    # requirements, hence the explicit entries. Renovate bumps them in the
+    # same group; tests/test_dependency_pins.py fails while they disagree.
     "modbus-connection[tmodbus]==4.12.8",
     "mypy>=1.8",
     "pycares<6.0.0",

@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased] - Renovate instead of Dependabot
+
+### Development
+
+- **Dependency updates come from Renovate instead of Dependabot** (`.github/renovate.json5`, [#145](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/145)). Same rules as before (weekly, 7-day release age, 2 days for patches, auto-merge for patch and minor), plus a *Dependency Dashboard* issue.
+- `pytest-homeassistant` and the `modbus-connection` / `tmodbus` dev pins are updated in one PR, and `tests/test_dependency_pins.py` fails while the pins and Home Assistant's `modbus` manifest disagree.
+
 ## [2.0.0] - 2026-11-30 - Home Assistant's shared Modbus connection
 
 ### Upgrade notes

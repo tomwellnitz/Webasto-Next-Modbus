@@ -67,7 +67,7 @@ The same tools are available as optional [pre-commit](https://pre-commit.com) ho
 
 ### Dependencies and the lock file
 
-`uv.lock` is committed and CI installs with `uv sync --locked`, so every run tests exactly the locked versions. After changing dependencies in `pyproject.toml`, run `uv lock` (or `uv sync`) and commit the updated `uv.lock` in the same change. Dependabot updates both files together.
+`uv.lock` is committed and CI installs with `uv sync --locked`, so every run tests exactly the locked versions. After changing dependencies in `pyproject.toml`, run `uv lock` (or `uv sync`) and commit the updated `uv.lock` in the same change. Renovate updates both files together.
 
 ### Snapshot tests
 
