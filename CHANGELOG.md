@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] - Home Assistant's shared Modbus connection
+## [2.0.0] - 2026-11-30 - Home Assistant's shared Modbus connection
 
 ### Upgrade notes
 
