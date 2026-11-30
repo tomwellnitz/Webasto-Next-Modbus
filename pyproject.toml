@@ -121,10 +121,9 @@ dev = [
     "modbus-connection[tmodbus]==4.12.8",
     "mypy>=1.8",
     "pycares<6.0.0",
-    # Only for the virtual_wallbox TCP simulator (virtual_wallbox/server.py),
-    # which still targets the pymodbus 3.11 datastore API; the integration
-    # itself no longer uses pymodbus.
-    "pymodbus>=3.11.2,<3.12",
+    # Home Assistant's own modbus integration (which ours loads) still imports
+    # pymodbus; pinned like modbus-connection above. Our code does not use it.
+    "pymodbus==3.13.1",
     "pytest>=9.0.0",
     "pytest-asyncio>=0.24,<2",
     "pytest-cov==7.1.0",
@@ -141,9 +140,9 @@ extend_exclude = ["scripts"]
 
 [tool.deptry.per_rule_ignores]
 DEP003 = ["custom_components"]
-# virtual_wallbox (a dev tool shipped in the same package) uses pymodbus for
-# its TCP simulator.
-DEP004 = ["homeassistant", "voluptuous", "pymodbus"]
+# virtual_wallbox (a dev tool shipped in the same package) runs its TCP
+# simulator on tmodbus' server.
+DEP004 = ["homeassistant", "voluptuous", "tmodbus"]
 
 # Single codespell configuration, used by CI, scripts/check.sh and pre-commit.
 [tool.codespell]

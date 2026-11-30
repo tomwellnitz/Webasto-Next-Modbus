@@ -37,13 +37,13 @@
     {
       // pytest-homeassistant is versioned like Home Assistant (2026.11.3) and
       // pins the HA version the tests run against, so it is never ignored.
-      // modbus-connection / tmodbus are pinned to what HA's `modbus` manifest
+      // modbus-connection / tmodbus / pymodbus are pinned to what HA's `modbus` manifest
       // requires in that version (AGENTS.md § 5), so they share its group and
       // PR. tests/test_dependency_pins.py fails the PR while the pins and HA
       // disagree, which holds back auto-merge until both are in step.
       // homeassistant itself (a `>=` range in the dev group) is locked to
       // whatever pytest-homeassistant pins, so it must move in the same PR.
-      matchPackageNames: ['pytest-homeassistant', 'homeassistant', 'modbus-connection', 'tmodbus'],
+      matchPackageNames: ['pytest-homeassistant', 'homeassistant', 'modbus-connection', 'tmodbus', 'pymodbus'],
       groupName: 'home assistant test env',
     },
     {
@@ -51,13 +51,6 @@
       // Assistant ships; only the dev pin follows HA.
       matchPackageNames: ['modbus-connection'],
       matchDepTypes: ['project.dependencies'],
-      enabled: false,
-    },
-    {
-      // Only a dev dependency for the virtual_wallbox TCP simulator, which
-      // needs the 3.11 datastore API (#109).
-      matchPackageNames: ['pymodbus'],
-      matchUpdateTypes: ['major', 'minor'],
       enabled: false,
     },
     {

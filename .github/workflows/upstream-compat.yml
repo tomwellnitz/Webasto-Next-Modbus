@@ -31,7 +31,7 @@ permissions:
 
 jobs:
   ha-latest:
-    name: Latest Home Assistant + pymodbus
+    name: Latest Home Assistant + its modbus requirements
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
