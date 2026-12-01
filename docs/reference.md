@@ -29,7 +29,7 @@ Some niche entities start **disabled** and can be enabled on the device page: th
 | Text | Free charging tag ID | Free charging tag ID |
 | Buttons | Restart wallbox | Restart wallbox |
 
-On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. The Unite's REST API does not provide them.
+On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. On the Unite, the integration does not read them yet.
 
 ## Actions
 
