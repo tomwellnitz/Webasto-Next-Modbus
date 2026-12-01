@@ -58,9 +58,11 @@ Triggers compare two consecutive polls, so they fire at most one poll interval (
 
 `type: fault_occurred`. Fires when the wallbox reports a fault after reporting none. A fault that persists does not fire again.
 
+The *Fault code* sensor shows the same fault as a named state (for example *Power switch failure* for `1`). In templates, compare the number: `{{ trigger.fault_code == 1 }}`, not the sensor's state name.
+
 | Variable | Meaning |
 | :--- | :--- |
-| `fault_code` | The fault code, as shown by the *Fault code* sensor |
+| `fault_code` | The fault code as a number, for example `1` |
 
 ### Connection lost
 

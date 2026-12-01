@@ -22,14 +22,14 @@ Some niche entities start **disabled** and can be enabled on the device page: th
 
 | Platform | Next | Unite |
 | :--- | :--- | :--- |
-| Sensors | Firmware and hardware versions, plug cycles, error counter, signal voltages L1/L2/L3, active errors | Firmware and hardware versions, plug cycles, error counter, signal voltages L1/L2/L3 |
+| Sensors | Comboard and powerboard firmware, plug cycles, error counter, signal voltages L1/L2/L3, active errors (all diagnostic) | |
 | Numbers | LED brightness (0–100 %) | Randomised start delay (0–1800 s) |
 | Selects | | LED dimming level |
 | Switches | Free charging | Free charging |
 | Text | Free charging tag ID | Free charging tag ID |
 | Buttons | Restart wallbox | Restart wallbox |
 
-Firmware and hardware versions and the MAC addresses also appear on the device page.
+The firmware and hardware version of the comboard and the MAC addresses appear on the device page, on both models.
 
 ## Actions
 
