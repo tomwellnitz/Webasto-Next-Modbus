@@ -1,42 +1,36 @@
-# Support & Troubleshooting
+# Troubleshooting and limitations
 
-## Before Opening a Ticket
+## Troubleshooting
 
-1. **Check the Basics**: Ensure your wallbox is powered on and reachable via network.
+**Cannot connect during setup**
 
-1. **Download Diagnostics**:
+- Is **Modbus TCP** switched on in the wallbox web interface (expert / installer view)? It is off by default ([#36](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/36)).
+- Are host, port (`502`) and unit ID (`255`) right, and can Home Assistant reach the wallbox?
+- The wallbox accepts only **one Modbus client**. Inside Home Assistant the connection is shared, but a tool outside it (EVCC, another add-on, a script) that holds the connection keeps the integration out. Stop it and try again.
 
-   - Go to **Settings** → **Devices & Services** → **Webasto Next**.
-   - Click the **⋮** menu → **Download diagnostics**.
-   - *Attach this JSON file to your issue!*
+**Values are unavailable or stale**
 
-1. **Enable Debug Logging**:
-   Add this to your `configuration.yaml` to see what's happening under the hood:
+A wallbox that is booting or was power-cycled comes back by itself within a few minutes. If polling keeps failing, a repair issue appears under **Settings → System → Repairs**. If the wallbox got a new IP address, change it under ⋮ → **Reconfigure**.
 
-   ```yaml
-   logger:
-     default: info
-     logs:
-       custom_components.webasto_next_modbus: debug
-       # The Modbus connection itself (Home Assistant's shared connection):
-       modbus_connection: debug
-       tmodbus: debug
-   ```
+**Home Assistant asks for the REST login again**
 
-   Alternatively, use **Enable debug logging** on the integration's page; it covers all three.
+The wallbox rejected the stored login, for example after a password change. Enter the current one; Modbus keeps working meanwhile.
 
-## Where to Ask
+**Reporting a problem**
 
-| Topic | Channel |
-| :--- | :--- |
-| **"How do I...?"** | [GitHub Discussions](https://github.com/tomwellnitz/Webasto-Next-Modbus/discussions) |
-| **"It's broken!"** | [GitHub Issues](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues) (Please attach diagnostics!) |
-| **"I have an idea!"** | [Feature Requests](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues) |
+1. Turn on **Enable debug logging** on the integration's page, reproduce the problem, then turn it off again to download the log.
+1. Download the diagnostics: ⋮ → **Download diagnostics**. Passwords are removed from it.
+1. [Open an issue](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues) and attach both, with the wallbox model and firmware.
+
+Questions and ideas are welcome in the [discussions](https://github.com/tomwellnitz/Webasto-Next-Modbus/discussions). Security issues: see [SECURITY.md](../SECURITY.md).
 
 ## Known limitations
 
-See the [Known limitations](../README.md#known-limitations) section in the README for the verified, up-to-date list (single Modbus client at a time, Modbus off by default, no auto-discovery, REST self-signed certificate, Unite three-phase switching firmware-dependent, …).
-
-## Security
-
-Found a vulnerability? Please report it via **GitHub Security Advisories** or open a private issue if available. Do not post public exploits.
+- **One Modbus client at a time.** See above: a client outside Home Assistant blocks the integration.
+- **No auto-discovery.** The wallboxes do not announce themselves on the network, so you enter the IP address yourself.
+- **One wallbox per entry.** Add the integration once for each wallbox.
+- **Unite phase switching depends on the firmware.** The register behind the three-phase switch is not in the vendor's Modbus documentation. It is confirmed on firmware 3.187 ([#37](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/37)) and untested on others.
+- **Starting and stopping sessions is Next only.** The Unite has no session command over Modbus; pause it with a charging current of `0`.
+- **Features differ by firmware.** Values a firmware does not provide are detected and their entities stay unavailable, instead of causing errors.
+- **Self-signed certificate.** The wallbox web interface uses one, so the integration does not verify it for this local connection. The login is stored in the Home Assistant configuration and removed from diagnostics.
+- **No firmware downgrades.** According to users, Webasto does not allow going back to an older firmware once updated ([#37](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/37)).
