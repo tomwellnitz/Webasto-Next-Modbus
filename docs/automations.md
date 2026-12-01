@@ -58,11 +58,11 @@ Triggers compare two consecutive polls, so they fire at most one poll interval (
 
 `type: fault_occurred`. Fires when the wallbox reports a fault after reporting none. A fault that persists does not fire again.
 
-The *Fault code* sensor shows the same fault as a named state (for example *Power switch failure* for `1`). In templates, compare the number: `{{ trigger.fault_code == 1 }}`, not the sensor's state name.
+In templates, compare the number, for example `{{ trigger.fault_code == 1 }}`. On the Next, the *Fault code* sensor shows the same fault as a named state (`1` is *Power switch failure*), so don't compare the trigger with the sensor's state name. On the Unite, the vendor has not documented the codes: its sensor shows the plain number too, and the meaning of a code is not known.
 
 | Variable | Meaning |
 | :--- | :--- |
-| `fault_code` | The fault code as a number, for example `1` |
+| `fault_code` | The fault code as a number |
 
 ### Connection lost
 

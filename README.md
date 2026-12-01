@@ -13,7 +13,7 @@ A community project, not affiliated with Webasto, Ampure or Home Assistant.
 - Live charging data: state, current and power per phase, session and total energy, faults.
 - Control: set the charging current (or pause with `0`), start and stop sessions on a Next, switch a Unite between one and three phases.
 - Solar surplus charging, charge targets and notifications as ready-made [blueprints](#blueprints).
-- Optional extras through the wallbox web interface: LED brightness, free charging, firmware info, restart.
+- Optional extras through the wallbox web interface: free charging, LED settings, restart, and firmware info on a Next.
 - Runs on its own: keeps the wallbox out of fail-safe mode and recovers after power cuts or reboots.
 
 ## Before you start
