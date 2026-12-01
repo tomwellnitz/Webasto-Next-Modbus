@@ -40,20 +40,20 @@
     {
       // pytest-homeassistant is versioned like Home Assistant (2026.11.3) and
       // pins the HA version the tests run against, so it is never ignored.
-      // modbus-connection / tmodbus / pymodbus are pinned to what HA's `modbus` manifest
-      // requires in that version (AGENTS.md § 5), so they share its group and
-      // PR. tests/test_dependency_pins.py fails the PR while the pins and HA
-      // disagree, which holds back auto-merge until both are in step.
       // homeassistant itself (a `>=` range in the dev group) is locked to
       // whatever pytest-homeassistant pins, so it must move in the same PR.
-      matchPackageNames: ['pytest-homeassistant', 'homeassistant', 'modbus-connection', 'tmodbus', 'pymodbus'],
+      matchPackageNames: ['pytest-homeassistant', 'homeassistant'],
       groupName: 'home assistant test env',
     },
     {
-      // The production minimum stays at what the oldest supported Home
-      // Assistant ships; only the dev pin follows HA.
-      matchPackageNames: ['modbus-connection'],
-      matchDepTypes: ['project.dependencies'],
+      // modbus-connection / tmodbus / pymodbus are pinned to exactly what
+      // HA's `modbus` manifest requires (AGENTS.md § 5), which is usually
+      // older than PyPI's newest release, so Renovate must not bump them.
+      // When an HA update changes those requirements,
+      // tests/test_dependency_pins.py fails its PR (no auto-merge) and the
+      // pins are set by hand on that PR. The production minimum of
+      // modbus-connection stays at what the oldest supported HA ships.
+      matchPackageNames: ['modbus-connection', 'tmodbus', 'pymodbus'],
       enabled: false,
     },
     {

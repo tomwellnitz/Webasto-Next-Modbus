@@ -59,7 +59,7 @@ The model (`MODEL_NEXT` / `MODEL_UNITE`, chosen in the config flow) changes the 
 ### Dependencies
 
 - `manifest.json` `requirements` stays **empty**: `aiohttp` and `modbus-connection` come with Home Assistant core, and a `>=` requirement there can break pip resolving HA's own pins ([#88](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/88)). They still go in `pyproject.toml` `[project].dependencies` because the code imports them.
-- The integration does not use `pymodbus`. The dev group pins `modbus-connection[tmodbus]`, `tmodbus` and `pymodbus` to exactly what HA's `modbus` manifest requires in the HA version that `pytest-homeassistant` pins (`pymodbus` only because HA's `modbus` integration imports it). `tests/test_dependency_pins.py` fails when they drift apart.
+- The integration does not use `pymodbus`. The dev group pins `modbus-connection[tmodbus]`, `tmodbus` and `pymodbus` to exactly what HA's `modbus` manifest requires in the HA version that `pytest-homeassistant` pins (`pymodbus` only because HA's `modbus` integration imports it). `tests/test_dependency_pins.py` fails when they drift apart. Renovate never bumps these three (HA usually pins older releases than PyPI's newest); when a Home Assistant update changes them, its PR fails that test, and you set the pins by hand on that PR (`uv lock` afterwards).
 - Tests use `pytest-homeassistant`, never `pytest-homeassistant-custom-component` (discontinued); never install both.
 - After any dependency change, run `uv lock` and commit `pyproject.toml` and `uv.lock` together (CI installs with `uv sync --locked`).
 - `.github/workflows/upstream-compat.yml` runs weekly against the latest Home Assistant and its `modbus` requirements; a red run is an early warning for the next HA release.
@@ -67,7 +67,7 @@ The model (`MODEL_NEXT` / `MODEL_UNITE`, chosen in the config flow) changes the 
 ### Renovate and auto-merge
 
 - Renovate (`.github/renovate.json5`) handles `pep621`, `github-actions` and `pre-commit`: weekly, a 7-day minimum release age (2 days for patches), grouped PRs. `rangeStrategy: update-lockfile` keeps ranges as they are; never let Renovate tighten them (#88).
-- `pytest-homeassistant`, `homeassistant` and the three Modbus pins share the group `home assistant test env`, so a Home Assistant bump and its pins land in one PR. Renovate bumps the pins to PyPI's newest release; if HA pins an older one, that PR fails until the pins are set by hand.
+- `pytest-homeassistant` and `homeassistant` share the group `home assistant test env`. The three Modbus pins are disabled in Renovate (see Dependencies).
 - Patch, minor and digest updates are auto-merged once the required checks pass; majors (including January's HA release) wait for review. Dependabot alerts stay on; Renovate opens security PRs regardless of schedule.
 - Branch protection on `main` requires the checks `build (3.14.2)`, `validate` and `Analyze (python)`. Renaming a job or changing the CI Python version renames the check: update the rule in the same change. Do not require approvals (the bot cannot approve, which deadlocks auto-merge) and keep "Require branches to be up to date" off (`strict: false`).
 
