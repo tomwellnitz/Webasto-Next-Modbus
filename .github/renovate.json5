@@ -1,9 +1,12 @@
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: ['config:recommended'],
-  // Only what Dependabot covered before: pyproject.toml + uv.lock and the
-  // GitHub Actions workflows.
-  enabledManagers: ['pep621', 'github-actions'],
+  // pyproject.toml + uv.lock, the GitHub Actions workflows and the optional
+  // pre-commit hooks (Renovate's pre-commit manager is opt-in).
+  enabledManagers: ['pep621', 'github-actions', 'pre-commit'],
+  'pre-commit': {
+    enabled: true,
+  },
   timezone: 'Europe/Berlin',
   // Weekly. A Home Assistant patch release (a bump of pytest-homeassistant)
   // still reaches the test environment within days: HA pins most transitive

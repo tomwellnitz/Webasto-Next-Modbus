@@ -12,9 +12,17 @@ rules:
   config-flow: done
   dependency-transparency: done
   docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: >-
+      The integration provides no conditions; automations use state conditions
+      on its entities.
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions: done
+  docs-triggers:
+    status: done
+    comment: Every device trigger and its variables are described in docs/automations.md.
   entity-event-setup: done
   entity-unique-id: done
   has-entity-name: done

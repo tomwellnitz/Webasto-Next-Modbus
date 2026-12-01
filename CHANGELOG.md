@@ -1,10 +1,16 @@
 # Changelog
 
-## [Unreleased] - Simulator on tmodbus
+## [Unreleased] - Simulator on tmodbus, shorter docs
+
+### Documentation
+
+- **Shorter README**: install, setup, blueprints and the most common problems on one page. Entities, actions and data updates moved to [`docs/reference.md`](docs/reference.md), troubleshooting and limitations to [`docs/support.md`](docs/support.md).
+- **New [`docs/automations.md`](docs/automations.md)** describes every device trigger, when it fires and the variables it passes (such as `trigger.fault_code`), with YAML examples.
 
 ### Development
 
 - **The `virtual_wallbox` TCP simulator runs on tmodbus' Modbus server** instead of pymodbus' datastore API, which pymodbus 3.15 deprecated and v4 removes ([#109](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/109)). `serve_tcp` and the `virtual-wallbox` CLI work as before; `VirtualWallboxRegisters` and `build_router` replace the pymodbus data block and device context.
+- `AGENTS.md` rewritten for coding agents: rules and pitfalls only, including the Next / Unite split. Removed outdated files (`info.md`, the REST roadmap, an unused markdownlint config, the vendor register PDF). Renovate also updates the optional pre-commit hooks.
 - The `pymodbus<3.12` hold is gone. The dev group pins pymodbus to what Home Assistant's `modbus` integration requires (it still imports pymodbus), and `tests/test_dependency_pins.py` checks it like the other Modbus pins.
 
 ## [2.0.1] - 2026-11-30 - Ready for the Home Assistant Marketplace

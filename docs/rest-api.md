@@ -613,7 +613,7 @@ class WebastoAPI:
 
 
 # Usage
-api = WebastoAPI("192.168.178.109", "admin", "password")
+api = WebastoAPI("192.168.1.50", "admin", "password")
 print(api.get_dashboard())
 api.set_led_brightness(50)
 ```

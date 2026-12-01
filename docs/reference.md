@@ -1,0 +1,62 @@
+# Reference
+
+Everything the integration creates, what each action does and how often data is updated. For setup, see the [README](../README.md).
+
+## Entities
+
+### Over Modbus (always)
+
+| Platform | Entities |
+| :--- | :--- |
+| Sensors | Charge point state, charging state, EVSE state, cable state, fault code, current and power per phase, total energy, session energy and times, EV current limits, smart-vehicle detection |
+| Numbers | Charging current limit (0–32 A), fail-safe current (6–32 A), fail-safe timeout (6–120 s) |
+| Buttons | Start charging and stop charging (Next only), send keep-alive |
+| Binary sensors | Connected (stays available while the wallbox is offline, useful in automations), Charging |
+| Switches | Three-phase charging (Unite only, see [limitations](support.md#known-limitations)) |
+
+The Unite also reports the number of active phases, the charge point power and the L1/L2/L3 voltages. It has no session RFID tag or smart-vehicle detection.
+
+Some niche entities start **disabled** and can be enabled on the device page: the EVSE, cable and EV current-limit diagnostics, session start and end time, the RFID tag of the last session and the *Send keep-alive* button. A fault code or state the vendor has not documented shows as *unknown*.
+
+### Over the REST API (when enabled)
+
+| Platform | Next | Unite |
+| :--- | :--- | :--- |
+| Sensors | Firmware and hardware versions, plug cycles, error counter, signal voltages L1/L2/L3, active errors | Firmware and hardware versions, plug cycles, error counter, signal voltages L1/L2/L3 |
+| Numbers | LED brightness (0–100 %) | Randomised start delay (0–1800 s) |
+| Selects | | LED dimming level |
+| Switches | Free charging | Free charging |
+| Text | Free charging tag ID | Free charging tag ID |
+| Buttons | Restart wallbox | Restart wallbox |
+
+Firmware and hardware versions and the MAC addresses also appear on the device page.
+
+## Actions
+
+All actions are in the `webasto_next_modbus` domain. With a single wallbox, `config_entry_id` can be left out; with several, it is required and selects the wallbox.
+
+| Action | Fields | What it does |
+| :--- | :--- | :--- |
+| `set_current` | `amps` (0–32) | Sets the charging current. `0` pauses charging; 1–5 A is rejected (the lowest valid current is 6 A); values above the variant's maximum are capped. |
+| `set_failsafe` | `amps` (6–32), `timeout_s` (6–120, optional) | Sets the current the wallbox falls back to when Home Assistant stops talking to it, and after how long. |
+| `start_session` | | Starts a charging session (Next only). |
+| `stop_session` | | Stops the charging session (Next only). |
+| `send_keepalive` | | Sends a keep-alive. Not needed in normal use: the integration does this by itself. |
+| `set_led_brightness` | `brightness` (0–100) | Sets the LED brightness (REST API, Next only). |
+| `set_free_charging` | `enabled` | Turns free charging on or off (REST API). |
+| `restart_wallbox` | | Restarts the wallbox (REST API). |
+
+Examples are in [Automations](automations.md#yaml-examples).
+
+## Data updates
+
+- **Modbus** values are read every **10 seconds**. Change it under ⋮ → **Configure** → *Scan interval*.
+- **REST API** values are read every **60 seconds**, independently of Modbus, so a slow web interface never delays the charging data. On the Next, firmware, MAC addresses, counters and LED brightness are re-read every 5 minutes and right after a change.
+- **Keep-alive:** the wallbox drops to its fail-safe current when nobody writes to it for the fail-safe timeout. The integration writes a keep-alive every half of that timeout (at most every 30 s), so this never happens while Home Assistant is running.
+- **When the wallbox is offline**, the entities become *unavailable* (except *Connected*) and come back by themselves. After a few failed polls in a row, a repair issue appears under **Settings → System → Repairs**; it disappears once the wallbox answers again.
+- **When the web interface rejects the login**, Home Assistant asks for new credentials and stops trying until you enter them, because repeated failed logins can lock the account. Modbus keeps working.
+
+## Removal
+
+1. Under **Settings → Devices & services → Webasto Next / Unite**, open ⋮ on the entry and select **Delete**. This removes the device, its entities and the stored login.
+1. Uninstall it in the Marketplace or HACS. For a manual install, delete `custom_components/webasto_next_modbus/` and restart Home Assistant.
