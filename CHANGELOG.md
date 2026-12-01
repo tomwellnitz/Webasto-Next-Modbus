@@ -11,6 +11,7 @@
 
 - **The `virtual_wallbox` TCP simulator runs on tmodbus' Modbus server** instead of pymodbus' datastore API, which pymodbus 3.15 deprecated and v4 removes ([#109](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/109)). `serve_tcp` and the `virtual-wallbox` CLI work as before; `VirtualWallboxRegisters` and `build_router` replace the pymodbus data block and device context.
 - `AGENTS.md` rewritten for coding agents: rules and pitfalls only, including the Next / Unite split. Removed outdated files (`info.md`, the REST roadmap, an unused markdownlint config, the vendor register PDF). Renovate also updates the optional pre-commit hooks.
+- Renovate no longer bumps the `modbus-connection` / `tmodbus` / `pymodbus` dev pins. Home Assistant usually pins older releases than PyPI's newest, so the grouped Home Assistant PR would have stayed red and blocked the monthly Home Assistant updates. `tests/test_dependency_pins.py` flags the HA update that changes them.
 - The weekly *Upstream compatibility* canary works again: it read the `modbus` manifest by importing that package, which needs the requirements it was about to install, so it failed before checking anything. The real-HA smoke test now waits until the recorder has written the wallbox states before stopping Home Assistant, which made it fail now and then on slow runners.
 - The `pymodbus<3.12` hold is gone. The dev group pins pymodbus to what Home Assistant's `modbus` integration requires (it still imports pymodbus), and `tests/test_dependency_pins.py` checks it like the other Modbus pins.
 

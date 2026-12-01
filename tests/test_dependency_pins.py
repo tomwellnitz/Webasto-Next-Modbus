@@ -1,8 +1,9 @@
 """The dev pins of the Modbus stack match Home Assistant's `modbus` integration.
 
 pytest-homeassistant does not install integration requirements, so the dev
-group pins modbus-connection / tmodbus / pymodbus itself (AGENTS.md § 5). This test fails
-a dependency update that moves Home Assistant or the pins without the other.
+group pins modbus-connection / tmodbus / pymodbus itself (AGENTS.md § 5). Renovate does not
+bump them, so this test fails the Home Assistant update that changes them: set the pins by
+hand on that PR.
 """
 
 from __future__ import annotations
