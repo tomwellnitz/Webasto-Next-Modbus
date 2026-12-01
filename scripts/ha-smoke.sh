@@ -164,6 +164,14 @@ TIMED_OUT=0
 if (( polls < POLLS )); then
   TIMED_OUT=1
   echo "⏱️  Timed out after ${TIMEOUT}s with $polls successful poll(s)" >&2
+else
+  # The recorder writes in the background; on a slow runner it can lag behind
+  # the polls. Stop Home Assistant only once the wallbox states are in the
+  # database (or after 60 s; the check below then reports what is missing).
+  for _ in $(seq 60); do
+    "$VENV/bin/python" "$REPO/scripts/ha_smoke_check.py" --config "$CFG" --log "$LOG" --recorded && break
+    sleep 1
+  done
 fi
 stop_ha
 

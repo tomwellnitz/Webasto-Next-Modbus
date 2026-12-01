@@ -59,7 +59,10 @@ jobs:
           import json
           from importlib.resources import files
 
-          manifest = files("homeassistant.components.modbus") / "manifest.json"
+          # Not files("homeassistant.components.modbus"): that imports the
+          # modbus package, which needs the requirements we are about to
+          # install.
+          manifest = files("homeassistant") / "components" / "modbus" / "manifest.json"
           print("\n".join(json.loads(manifest.read_text())["requirements"]))
           PY
           )
@@ -74,7 +77,7 @@ jobs:
           source "${RUNNER_TEMP}/venv-canary/bin/activate"
           python - <<'PY'
           from importlib.metadata import version
-          for package in ("homeassistant", "modbus-connection", "tmodbus"):
+          for package in ("homeassistant", "modbus-connection", "tmodbus", "pymodbus"):
               print(f"{package:18}: {version(package)}")
           PY
 
