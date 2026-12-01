@@ -67,7 +67,15 @@ def main() -> int:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--log", type=Path, required=True)
     parser.add_argument("--polls", type=int, default=3)
+    parser.add_argument(
+        "--recorded",
+        action="store_true",
+        help="only report (exit code) whether wallbox states are in the database yet",
+    )
     args = parser.parse_args()
+
+    if args.recorded:
+        return 0 if _entity_states(args.config / "home-assistant_v2.db") else 1
 
     log = args.log.read_text(encoding="utf-8", errors="replace")
     failures = []
