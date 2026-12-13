@@ -6,7 +6,7 @@
 
 ### Fixed
 
-- **REST API login works on wallboxes that answer with HTTP 201.** Some firmware answers a successful login with `201 Created` instead of `200 OK`. The integration treated that as a failed login, so the REST API could not be set up ("Login failed with HTTP 201"). Every 2xx answer now counts as success ([#168](https://github.com/tomwellnitz/Webasto-Next-Modbus/pull/168), by [beschoenen](https://github.com/beschoenen)).
+- **REST API login works on wallboxes that answer with HTTP 201.** Some firmware answers a successful login with `201 Created` instead of `200 OK`. The integration treated that as a failed login, so the REST API could not be set up ("Login failed with HTTP 201"). Every 2xx answer now counts as success ([#168](https://github.com/tomwellnitz/Webasto-Next-Modbus/pull/168), thanks to [@beschoenen](https://github.com/beschoenen)).
 
 ### Documentation
 
