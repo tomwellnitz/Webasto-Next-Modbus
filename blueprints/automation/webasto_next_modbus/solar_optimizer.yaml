@@ -13,6 +13,8 @@ blueprint:
     Unite the blueprint can also switch between single- and three-phase
     charging, so charging can start from ~1.4 kW instead of ~4.1 kW of surplus.
   domain: automation
+  homeassistant:
+    min_version: 2026.9.0
   input:
     current_entity:
       name: Charging Current Entity

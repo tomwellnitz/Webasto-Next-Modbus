@@ -78,8 +78,10 @@ actions:
   - choose:
       - conditions: "{{ notify_device != [] }}"
         sequence:
-          - domain: mobile_app
-            type: notify
-            device_id: !input notify_device
-            message: >-
-              Charging finished (power dropped below threshold).
+          # A device action would be validated with the empty default and
+          # make the whole automation invalid.
+          - action: >-
+              notify.mobile_app_{{ device_attr(notify_device, 'name') | slugify }}
+            data:
+              message: >-
+                Charging finished (power dropped below threshold).
