@@ -386,3 +386,35 @@ async def test_service_set_led_brightness_writes_on_next() -> None:
 
     rest.client.set_led_brightness.assert_awaited_once_with(50)
     rest.async_refresh_after_write.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_service_set_failsafe_says_the_current_was_set_when_the_timeout_fails(
+    dispatcher_stub,
+) -> None:
+    """The two registers are written one by one: the error names what is set."""
+
+    runtime = _make_runtime()
+    timeout_register = get_register("failsafe_timeout_s")
+
+    async def _write(register, value):
+        if register.key == timeout_register.key:
+            raise WebastoModbusError("timeout write failed")
+
+    runtime.bridge.async_write_register.side_effect = _write  # type: ignore[attr-defined]
+    call = _make_call({"amps": 10, "timeout_s": 90}, hass=_make_hass({"entry": runtime}))
+
+    with pytest.raises(HomeAssistantError) as err:
+        await _async_service_set_failsafe(call)
+
+    assert err.value.translation_key == "failsafe_timeout_write_failed"
+    assert err.value.translation_placeholders == {
+        "amps": "10",
+        "error": "timeout write failed",
+    }
+    # No rollback: the current stays as the user asked.
+    writes = [
+        (c.args[0].key, c.args[1])
+        for c in runtime.bridge.async_write_register.await_args_list  # type: ignore[attr-defined]
+    ]
+    assert writes == [("failsafe_current_a", 10), ("failsafe_timeout_s", 90)]
