@@ -2,6 +2,10 @@
 
 ## [Unreleased] - Simulator on tmodbus, shorter docs
 
+### Fixed
+
+- **REST API login works on wallboxes that answer with HTTP 201.** Some firmware answers a successful login with `201 Created` instead of `200 OK`. The integration treated that as a failed login, so the REST API could not be set up ("Login failed with HTTP 201"). Every 2xx answer now counts as success.
+
 ### Documentation
 
 - **Shorter README**: install, setup, blueprints and the most common problems on one page. Entities, actions and data updates moved to [`docs/reference.md`](docs/reference.md), troubleshooting and limitations to [`docs/support.md`](docs/support.md).
