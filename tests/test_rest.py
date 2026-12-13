@@ -437,6 +437,20 @@ async def test_invalid_error_list_keeps_previous_errors(
     assert data.active_errors == ["E7"]
 
 
+@pytest.mark.parametrize("status", [200, 201])
+async def test_login_accepts_any_success_status(
+    client: RestClient, aioclient_mock: AiohttpClientMocker, status: int
+) -> None:
+    """Some firmware answers a successful login with 201 Created."""
+    aioclient_mock.post(
+        f"{BASE}/login", status=status, json={"access_token": "token-1"}, headers=JSON
+    )
+
+    await client.connect()
+
+    assert client._token == "token-1"
+
+
 async def test_login_without_token_is_not_an_auth_error(
     client: RestClient, aioclient_mock: AiohttpClientMocker
 ) -> None:

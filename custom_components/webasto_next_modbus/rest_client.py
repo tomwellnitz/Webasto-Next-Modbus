@@ -530,10 +530,11 @@ class RestClient:
                 if resp.status in (401, 403):
                     msg = "The wallbox rejected the username or password"
                     raise AuthenticationError(msg)
-                if resp.status != 200:
+                if not 200 <= resp.status < 300:
                     # Not a credentials problem (e.g. the wallbox web server is
                     # still coming up) — treat it as a connection error so the
-                    # caller retries instead of flagging the credentials.
+                    # caller retries instead of flagging the credentials. Some
+                    # firmware answers a successful login with 201 Created.
                     msg = f"Login failed with HTTP {resp.status}"
                     raise ConnectionError(msg)
                 data = await resp.json(content_type=None)
