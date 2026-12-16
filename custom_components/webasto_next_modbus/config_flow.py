@@ -20,6 +20,7 @@ from .const import (
     CONF_MODEL,
     CONF_NAME,
     CONF_REST_ENABLED,
+    CONF_REST_HOST,
     CONF_REST_PASSWORD,
     CONF_REST_USERNAME,
     CONF_SCAN_INTERVAL,
@@ -37,6 +38,7 @@ from .const import (
     MODEL_LABELS,
     VARIANT_LABELS,
     get_readable_registers,
+    rest_host,
 )
 from .hub import ModbusBridge, WebastoModbusError
 from .rest_client import AuthenticationError, RestClient, RestClientError
@@ -283,7 +285,7 @@ class WebastoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             try:
                 await _async_validate_rest(
                     self.hass,
-                    entry.data[CONF_HOST],
+                    rest_host(entry.data, entry.options),
                     username,
                     password,
                     entry.options.get(CONF_MODEL, entry.data.get(CONF_MODEL, DEFAULT_MODEL)),
@@ -318,7 +320,7 @@ class WebastoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="reauth_confirm",
             data_schema=data_schema,
             errors=errors,
-            description_placeholders={"host": entry.data.get(CONF_HOST, "")},
+            description_placeholders={"host": rest_host(entry.data, entry.options)},
         )
 
     async def _async_validate_and_connect(self, data: Mapping[str, Any]) -> None:
@@ -394,6 +396,7 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
             CONF_REST_USERNAME,
             config_entry.data.get(CONF_REST_USERNAME, DEFAULT_REST_USERNAME),
         )
+        current_rest_host = config_entry.options.get(CONF_REST_HOST, "")
 
         if user_input is not None:
             interval = int(user_input[CONF_SCAN_INTERVAL])
@@ -403,6 +406,8 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
             rest_enabled = user_input.get(CONF_REST_ENABLED, False)
             rest_username = str(user_input.get(CONF_REST_USERNAME, DEFAULT_REST_USERNAME)).strip()
             rest_password = user_input.get(CONF_REST_PASSWORD, "")
+            # Empty means "same host as Modbus".
+            rest_host_override = str(user_input.get(CONF_REST_HOST, "")).strip()
 
             if interval < MIN_SCAN_INTERVAL or interval > MAX_SCAN_INTERVAL:
                 errors["base"] = "invalid_interval"
@@ -422,7 +427,7 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
                 try:
                     await _async_validate_rest(
                         self.hass,
-                        config_entry.data[CONF_HOST],
+                        rest_host_override or config_entry.data[CONF_HOST],
                         rest_username,
                         rest_password,
                         model,
@@ -449,6 +454,8 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
                 }
                 if rest_enabled:
                     options_data[CONF_REST_USERNAME] = rest_username
+                    if rest_host_override:
+                        options_data[CONF_REST_HOST] = rest_host_override
                     if rest_password:
                         options_data[CONF_REST_PASSWORD] = rest_password
 
@@ -480,6 +487,9 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
                     vol.Length(max=100),
                 ),
                 vol.Optional(CONF_REST_ENABLED, default=current_rest_enabled): bool,
+                vol.Optional(
+                    CONF_REST_HOST, description={"suggested_value": current_rest_host}
+                ): vol.All(str, vol.Length(max=255)),
                 vol.Optional(
                     CONF_REST_USERNAME, default=current_rest_username
                 ): selector.TextSelector(

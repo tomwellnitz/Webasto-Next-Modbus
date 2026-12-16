@@ -13,7 +13,7 @@ from homeassistant.components.number import (
     NumberMode,
     RestoreNumber,
 )
-from homeassistant.const import CONF_HOST, EntityCategory, UnitOfRatio, UnitOfTime
+from homeassistant.const import EntityCategory, UnitOfRatio, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -29,6 +29,7 @@ from .const import (
     UNITE_RANDOMISED_DELAY_MAX,
     RegisterDefinition,
     get_number_registers,
+    rest_host,
 )
 from .coordinator import WebastoDataCoordinator
 from .entity import WebastoRegisterEntity, WebastoRestEntity
@@ -51,7 +52,8 @@ async def async_setup_entry(
 
     runtime = entry.runtime_data
 
-    host = entry.data[CONF_HOST]
+    # Only used for the device page link to the web interface.
+    host = rest_host(entry.data, entry.options)
 
     max_current = runtime.max_current
     entities: list[NumberEntity] = [

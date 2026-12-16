@@ -11,10 +11,11 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 
 from . import WebastoConfigEntry
-from .const import CONF_REST_PASSWORD, CONF_REST_USERNAME
+from .const import CONF_REST_HOST, CONF_REST_PASSWORD, CONF_REST_USERNAME, rest_host
 
 TO_REDACT = {
     CONF_HOST,
+    CONF_REST_HOST,
     CONF_REST_PASSWORD,
     CONF_REST_USERNAME,
     # RFID tag of the last user (Modbus) and the free-charging tag (REST).
@@ -31,12 +32,13 @@ def _iso_or_none(value: datetime | None) -> str | None:
     return value.isoformat() if value else None
 
 
-def _redact_host(text: str | None, host: str) -> str | None:
-    """Remove the wallbox address from free-form error messages."""
+def _redact_host(text: str | None, *hosts: str) -> str | None:
+    """Remove the wallbox addresses from free-form error messages."""
 
-    if not text or not host:
-        return text
-    return text.replace(host, REDACTED)
+    for host in hosts:
+        if text and host:
+            text = text.replace(host, REDACTED)
+    return text
 
 
 async def async_get_config_entry_diagnostics(
@@ -65,7 +67,9 @@ async def async_get_config_entry_diagnostics(
             "last_success": _iso_or_none(coordinator.last_success),
             "last_failure": _iso_or_none(coordinator.last_failure),
             "consecutive_failures": coordinator.consecutive_failures,
-            "last_error": _redact_host(coordinator.last_error, host),
+            "last_error": _redact_host(
+                coordinator.last_error, host, rest_host(entry.data, entry.options)
+            ),
         },
         "registers": async_redact_data(dict(coordinator.data or {}), TO_REDACT),
         "rest": {

@@ -9,13 +9,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import CONF_HOST, EntityCategory, UnitOfElectricPotential
+from homeassistant.const import EntityCategory, UnitOfElectricPotential
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from . import WebastoConfigEntry
-from .const import MODEL_NEXT, RegisterDefinition, get_sensor_registers
+from .const import MODEL_NEXT, RegisterDefinition, get_sensor_registers, rest_host
 from .coordinator import WebastoDataCoordinator
 from .entity import WebastoRegisterEntity, WebastoRestEntity
 from .hub import ModbusBridge
@@ -108,7 +108,8 @@ async def async_setup_entry(
 
     runtime = entry.runtime_data
 
-    host = entry.data[CONF_HOST]
+    # Only used for the device page link to the web interface.
+    host = rest_host(entry.data, entry.options)
 
     entities: list[SensorEntity] = [
         WebastoSensor(

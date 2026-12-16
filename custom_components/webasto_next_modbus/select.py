@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from homeassistant.components.select import SelectEntity
-from homeassistant.const import CONF_HOST, EntityCategory
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -14,6 +14,7 @@ from .const import (
     MODEL_UNITE,
     UNITE_LED_DIMMING_API_TO_OPTION,
     UNITE_LED_DIMMING_OPTION_TO_API,
+    rest_host,
 )
 from .entity import WebastoRestEntity
 from .rest_client import RestClientError
@@ -30,7 +31,8 @@ async def async_setup_entry(
     """Set up Webasto select entities."""
     runtime = entry.runtime_data
 
-    host = entry.data[CONF_HOST]
+    # Only used for the device page link to the web interface.
+    host = rest_host(entry.data, entry.options)
 
     entities: list[SelectEntity] = []
 

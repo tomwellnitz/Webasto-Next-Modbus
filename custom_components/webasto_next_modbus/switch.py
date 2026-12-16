@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
-from homeassistant.const import CONF_HOST, EntityCategory
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import WebastoConfigEntry
-from .const import DOMAIN, RegisterDefinition, get_switch_registers
+from .const import DOMAIN, RegisterDefinition, get_switch_registers, rest_host
 from .coordinator import WebastoDataCoordinator
 from .entity import WebastoRegisterEntity, WebastoRestEntity
 from .hub import ModbusBridge
@@ -27,7 +27,8 @@ async def async_setup_entry(
     """Set up Webasto switch entities."""
     runtime = entry.runtime_data
 
-    host = entry.data[CONF_HOST]
+    # Only used for the device page link to the web interface.
+    host = rest_host(entry.data, entry.options)
 
     entities: list[SwitchEntity] = [
         WebastoPhaseSwitch(

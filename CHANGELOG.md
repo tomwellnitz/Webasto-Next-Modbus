@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The REST API can use a different host than Modbus.** Under ⋮ → **Configure**, the new optional *REST API host* field sets the address of the wallbox web interface, for example when Modbus goes through a gateway. Leave it empty to use the Modbus host, as before. The device page links to this host, and diagnostics redact it.
+
 ## [2.0.2] - 2026-12-13 - REST login on newer Unite firmware
 
 ### Fixed

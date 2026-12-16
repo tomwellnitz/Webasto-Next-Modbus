@@ -10,7 +10,7 @@
 
 **Values are unavailable or stale**
 
-A wallbox that is booting or was power-cycled comes back by itself within a few minutes. If polling keeps failing, a repair issue appears under **Settings → System → Repairs**. If the wallbox got a new IP address, change it under ⋮ → **Reconfigure**.
+A wallbox that is booting or was power-cycled comes back by itself within a few minutes. If polling keeps failing, a repair issue appears under **Settings → System → Repairs**. If the wallbox got a new IP address, change it under ⋮ → **Reconfigure**. If you set a separate **REST API host**, change that one under ⋮ → **Configure**.
 
 **Home Assistant asks for the REST login again**
 
