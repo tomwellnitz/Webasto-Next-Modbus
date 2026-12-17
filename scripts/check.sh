@@ -36,12 +36,13 @@ echo "📝 Checking spelling (codespell)..."
 uv run codespell
 
 echo "📑 Formatting Markdown (mdformat)..."
-# Only tracked files: `mdformat .` would also walk .venv.
+# Only tracked files: `mdformat .` would also walk .venv. Skip .claude/:
+# mdformat turns the YAML front matter of skills into a heading.
 # No `mapfile`: macOS still ships bash 3.2.
 markdown_files=()
 while IFS= read -r file; do
   markdown_files+=("$file")
-done < <(git ls-files '*.md')
+done < <(git ls-files '*.md' ':!:.claude/**')
 if [ "$mode" = "check" ]; then
   uv run mdformat --check "${markdown_files[@]}"
 else

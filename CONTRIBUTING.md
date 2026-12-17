@@ -46,13 +46,12 @@ More detailed instructions live in [`docs/development.md`](docs/development.md).
 
 This repository uses **branch protection** on `main`:
 
-- ✅ All changes must go through Pull Requests
-- ✅ CI checks must pass before merging
-- ✅ One approval required (for external contributors)
-- ✅ Linear history enforced (squash merge only)
-- ✅ Branch protection applies to **everyone** (including admins)
+- ✅ All changes go through pull requests
+- ✅ The CI checks (`build`, `validate`, CodeQL) must pass before merging
+- ✅ All review conversations must be resolved
+- ✅ Linear history (squash merge only)
 
-**This means**: Even maintainers work on feature branches and create PRs. Direct pushes to `main` are blocked.
+The maintainer reviews every external pull request before merging.
 
 ## Opening an issue
 
@@ -69,7 +68,7 @@ This repository uses **branch protection** on `main`:
 
 ## Release workflow
 
-Releases follow the checklist in [`docs/development.md`](docs/development.md#release-checklist). If you are preparing a release PR, make sure to:
+Releases follow the checklist in [`docs/development.md`](docs/development.md#-release-playbook-maintainers). If you are preparing a release PR, make sure to:
 
 - Bump the version in `custom_components/webasto_next_modbus/manifest.json` and `pyproject.toml`.
 - Update `CHANGELOG.md` with a concise summary of the changes.
