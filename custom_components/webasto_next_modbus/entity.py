@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import time
 from contextlib import suppress
-from typing import Any
+from typing import Any, Final
 
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
@@ -20,6 +21,24 @@ from .coordinator import WebastoDataCoordinator
 from .hub import ModbusBridge, WebastoModbusError
 from .rest_client import RestClient, RestData
 from .rest_coordinator import WebastoRestCoordinator
+
+# How long an optimistic value is shown when the wallbox does not report it
+# back. A write can be accepted but not applied (an undocumented register, a
+# REST setting the firmware ignores); the entity must then show the real state
+# again instead of the requested one forever.
+PENDING_STATE_TIMEOUT: Final = 90.0
+
+
+def pending_started() -> float:
+    """Return the timestamp to store when an optimistic value is set."""
+
+    return time.monotonic()
+
+
+def pending_expired(since: float) -> bool:
+    """Return True when an optimistic value set at ``since`` is too old."""
+
+    return time.monotonic() - since > PENDING_STATE_TIMEOUT
 
 
 def build_device_info(

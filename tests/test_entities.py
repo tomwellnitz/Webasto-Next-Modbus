@@ -532,6 +532,142 @@ async def test_free_charging_switch_does_not_revert_to_stale_value() -> None:
     assert switch.is_on is True
 
 
+async def test_free_charging_switch_shows_real_state_when_write_is_not_applied() -> None:
+    """The wallbox accepted the write but kept free charging on: show "on" again."""
+
+    from custom_components.webasto_next_modbus import entity as entity_module
+    from custom_components.webasto_next_modbus.switch import WebastoFreeChargingSwitch
+
+    rest = _DummyRestCoordinator(MagicMock(free_charging_enabled=True))
+    rest.client.set_free_charging = AsyncMock()
+
+    switch = WebastoFreeChargingSwitch(rest, "192.0.2.51", DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+    switch.hass = MagicMock()
+    switch.async_write_ha_state = MagicMock()
+
+    with patch.object(entity_module.time, "monotonic", return_value=1000.0):
+        await switch.async_turn_off()
+        switch._handle_coordinator_update()
+    assert switch.is_on is False  # optimistic, still within the timeout
+
+    with patch.object(
+        entity_module.time,
+        "monotonic",
+        return_value=1000.0 + entity_module.PENDING_STATE_TIMEOUT + 1,
+    ):
+        switch._handle_coordinator_update()
+    assert switch.is_on is True
+    assert switch._pending_state is None
+
+
+async def test_optimistic_timeout_counts_from_the_end_of_a_slow_write() -> None:
+    """A write that takes longer than the timeout must not drop the value at once."""
+
+    from custom_components.webasto_next_modbus import entity as entity_module
+    from custom_components.webasto_next_modbus.switch import WebastoFreeChargingSwitch
+
+    clock = [1000.0]
+
+    async def _slow_write(_enabled: bool) -> None:
+        clock[0] += entity_module.PENDING_STATE_TIMEOUT + 30
+
+    rest = _DummyRestCoordinator(MagicMock(free_charging_enabled=True))
+    rest.client.set_free_charging = AsyncMock(side_effect=_slow_write)
+
+    switch = WebastoFreeChargingSwitch(rest, "192.0.2.53", DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+    switch.hass = MagicMock()
+    switch.async_write_ha_state = MagicMock()
+
+    with patch.object(entity_module.time, "monotonic", side_effect=lambda: clock[0]):
+        await switch.async_turn_off()
+        switch._handle_coordinator_update()  # first refresh still reads the old value
+        assert switch.is_on is False
+
+        clock[0] += entity_module.PENDING_STATE_TIMEOUT + 1
+        switch._handle_coordinator_update()
+        assert switch.is_on is True
+
+
+def _at(offset: float):
+    """Patch the clock that the optimistic-state timeout reads."""
+
+    from custom_components.webasto_next_modbus import entity as entity_module
+
+    return patch.object(entity_module.time, "monotonic", return_value=1000.0 + offset)
+
+
+async def test_rest_numbers_and_select_show_real_value_when_write_is_not_applied() -> None:
+    """LED brightness (Next), randomised delay and LED dimming (Unite) expire too."""
+
+    from custom_components.webasto_next_modbus.entity import PENDING_STATE_TIMEOUT
+    from custom_components.webasto_next_modbus.number import (
+        WebastoLedBrightness,
+        WebastoRandomisedDelay,
+    )
+    from custom_components.webasto_next_modbus.select import WebastoLedDimming
+
+    rest = _DummyRestCoordinator(
+        MagicMock(led_brightness=19, randomised_delay=600, led_dimming_level="high")
+    )
+    rest.client.set_led_brightness = AsyncMock()
+    rest.client.set_randomised_delay = AsyncMock()
+    rest.client.set_led_dimming_level = AsyncMock()
+
+    led = WebastoLedBrightness(rest, "192.0.2.52", DEVICE_NAME, "Next")  # type: ignore[arg-type]
+    delay = WebastoRandomisedDelay(rest, "192.0.2.52", DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+    dimming = WebastoLedDimming(rest, "192.0.2.52", DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+    for entity in (led, delay, dimming):
+        entity.hass = MagicMock()
+        entity.async_write_ha_state = MagicMock()
+
+    with _at(0):
+        await led.async_set_native_value(5)
+        await delay.async_set_native_value(0)
+        await dimming.async_select_option("low")
+    with _at(PENDING_STATE_TIMEOUT - 1):
+        for entity in (led, delay, dimming):
+            entity._handle_coordinator_update()
+    assert (led.native_value, delay.native_value, dimming.current_option) == (5, 0, "low")
+
+    with _at(PENDING_STATE_TIMEOUT + 1):
+        for entity in (led, delay, dimming):
+            entity._handle_coordinator_update()
+    assert (led.native_value, delay.native_value, dimming.current_option) == (19, 600, "high")
+    assert led._pending_value is None
+    assert delay._pending_value is None
+    assert dimming._pending_option is None
+
+
+async def test_phase_switch_shows_real_mode_when_write_is_not_applied(
+    coordinator_fixture,
+) -> None:
+    """The Unite kept single-phase after the write: show single-phase again."""
+
+    from custom_components.webasto_next_modbus.const import UNITE_PHASE_SWITCH_REGISTER
+    from custom_components.webasto_next_modbus.entity import PENDING_STATE_TIMEOUT
+    from custom_components.webasto_next_modbus.switch import WebastoPhaseSwitch
+
+    coordinator, bridge = coordinator_fixture
+    coordinator.data = {"number_of_phases": 0}
+
+    switch = WebastoPhaseSwitch(
+        coordinator, bridge, "192.0.2.62", UNITE_PHASE_SWITCH_REGISTER, DEVICE_NAME
+    )
+    switch.hass = MagicMock()
+    switch.async_write_ha_state = MagicMock()
+
+    with _at(0):
+        await switch.async_turn_on()
+    with _at(PENDING_STATE_TIMEOUT - 1):
+        switch._handle_coordinator_update()
+    assert switch.is_on is True
+
+    with _at(PENDING_STATE_TIMEOUT + 1):
+        switch._handle_coordinator_update()
+    assert switch.is_on is False
+    assert switch._pending_state is None
+
+
 async def test_phase_switch_writes_and_reads_back(coordinator_fixture) -> None:
     """The Unite phase switch writes register 405 and reflects number_of_phases."""
 

@@ -11,7 +11,12 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import WebastoConfigEntry
 from .const import DOMAIN, RegisterDefinition, get_switch_registers, rest_host
 from .coordinator import WebastoDataCoordinator
-from .entity import WebastoRegisterEntity, WebastoRestEntity
+from .entity import (
+    WebastoRegisterEntity,
+    WebastoRestEntity,
+    pending_expired,
+    pending_started,
+)
 from .hub import ModbusBridge
 from .rest_client import RestClientError
 from .rest_coordinator import WebastoRestCoordinator
@@ -80,6 +85,7 @@ class WebastoPhaseSwitch(WebastoRegisterEntity, SwitchEntity):
     ) -> None:
         super().__init__(coordinator, bridge, host, register, device_name)
         self._pending_state: bool | None = None
+        self._pending_since = 0.0
         self._attr_is_on = self._readback_is_three_phase()
 
     def _readback_is_three_phase(self) -> bool | None:
@@ -93,7 +99,9 @@ class WebastoPhaseSwitch(WebastoRegisterEntity, SwitchEntity):
     def _handle_coordinator_update(self) -> None:
         readback = self._readback_is_three_phase()
         # Drop the optimistic value once the wallbox reports the new mode.
-        if self._pending_state is not None and readback == self._pending_state:
+        if self._pending_state is not None and (
+            readback == self._pending_state or pending_expired(self._pending_since)
+        ):
             self._pending_state = None
         if self._pending_state is not None:
             self._attr_is_on = self._pending_state
@@ -113,6 +121,7 @@ class WebastoPhaseSwitch(WebastoRegisterEntity, SwitchEntity):
         previous_pending = self._pending_state
         previous_is_on = self._attr_is_on
         self._pending_state = three_phase
+        self._pending_since = pending_started()
         self._attr_is_on = three_phase
         if self.hass is not None:
             self.async_write_ha_state()
@@ -127,6 +136,9 @@ class WebastoPhaseSwitch(WebastoRegisterEntity, SwitchEntity):
             if self.hass is not None:
                 self.async_write_ha_state()
             raise
+        # The write itself can be slow: count the timeout from now,
+        # so the refresh below can't drop a value it read stale.
+        self._pending_since = pending_started()
         await self.coordinator.async_request_refresh()
 
 
@@ -147,6 +159,7 @@ class WebastoFreeChargingSwitch(WebastoRestEntity, SwitchEntity):
         """Initialize the Free Charging switch."""
         super().__init__(coordinator, host, "free_charging", device_name, model_name)
         self._pending_state: bool | None = None
+        self._pending_since = 0.0
         self._attr_is_on: bool | None = None
         self._update_from_rest()
 
@@ -155,7 +168,9 @@ class WebastoFreeChargingSwitch(WebastoRestEntity, SwitchEntity):
         rest_data = self.rest_data
         current = None if rest_data is None else rest_data.free_charging_enabled
         # Drop the optimistic value once the wallbox confirms it via REST.
-        if self._pending_state is not None and current == self._pending_state:
+        if self._pending_state is not None and (
+            current == self._pending_state or pending_expired(self._pending_since)
+        ):
             self._pending_state = None
 
         if self._pending_state is not None:
@@ -179,6 +194,7 @@ class WebastoFreeChargingSwitch(WebastoRestEntity, SwitchEntity):
         """Set free charging state via REST API."""
 
         self._pending_state = enabled
+        self._pending_since = pending_started()
         self._attr_is_on = enabled
         self.async_write_ha_state()
 
@@ -193,6 +209,10 @@ class WebastoFreeChargingSwitch(WebastoRestEntity, SwitchEntity):
                 translation_key="set_free_charging_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
+
+        # The write itself can be slow: count the timeout from now,
+        # so the refresh below can't drop a value it read stale.
+        self._pending_since = pending_started()
 
         # Re-fetch the REST data now (regular polling is throttled) so the UI
         # shows the state the wallbox actually has.
