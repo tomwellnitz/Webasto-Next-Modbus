@@ -8,8 +8,8 @@
 
 ### Fixed
 
-- **No `connection_lost` trigger on every setup retry.** If the wallbox was unreachable when Home Assistant started, every setup retry fired `connection_lost`, and `connection_restored` never followed. The connection triggers now fire only after the wallbox was reachable once. A reload while the wallbox is offline (for example after an options change) no longer loses the state: `connection_restored` still follows a `connection_lost` from before the reload.
-- **A wallbox that is offline when Home Assistant starts gets the connection repair issue.** Every setup retry starts a new poll counter, so the count of failed polls started at 0 again and never reached the threshold. The count now survives the retries and reloads. It is cleared after a successful poll, when the entry is disabled and when it is removed.
+- **No `connection_lost` trigger on every setup retry.** If the wallbox was unreachable when Home Assistant started, every setup retry fired `connection_lost`, and `connection_restored` never followed. The connection triggers now fire only after the wallbox was reachable once. A reload while the wallbox is offline (for example after an options change) no longer loses the state: `connection_restored` still follows a `connection_lost` from before the reload ([#180](https://github.com/tomwellnitz/Webasto-Next-Modbus/pull/180), thanks to [@beschoenen](https://github.com/beschoenen)).
+- **A wallbox that is offline when Home Assistant starts gets the connection repair issue.** Every setup retry starts a new poll counter, so the count of failed polls started at 0 again and never reached the threshold. The count now survives the retries and reloads. It is cleared after a successful poll, when the entry is disabled and when it is removed ([#180](https://github.com/tomwellnitz/Webasto-Next-Modbus/pull/180), thanks to [@beschoenen](https://github.com/beschoenen)).
 
 ## [2.1.1] - 2026-12-17 - Settings and REST fixes
 
