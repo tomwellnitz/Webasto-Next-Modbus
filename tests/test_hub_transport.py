@@ -28,6 +28,8 @@ from custom_components.webasto_next_modbus.hub import (
     LIFE_BIT_DEFAULT_COM_TIMEOUT_UNITE,
     LIFE_BIT_MAX_INTERVAL,
     LIFE_BIT_MIN_INTERVAL,
+    OPTIONAL_BLOCK_BACKOFF,
+    OPTIONAL_BLOCK_FAILURE_LIMIT,
     READ_ATTEMPTS,
     REQUEST_TIMEOUT,
     WRITE_ATTEMPTS,
@@ -274,6 +276,219 @@ async def test_optional_block_pruned_only_when_unsupported(error: Exception, pru
 
 async def test_life_bit_cycle_without_a_polled_timeout_uses_the_default() -> None:
     """Before the first poll reports comTimeout, the model's default applies."""
+
+
+@pytest.mark.parametrize("error", [OSError("connection reset"), ModbusTimeoutError()])
+async def test_optional_block_transport_error_keeps_core_data(error: Exception) -> None:
+    """A timeout on an optional block must not fail the poll after core data was read."""
+
+    async def _optional_times_out(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == OPTIONAL.address:
+            raise error
+        return [1] * count
+
+    bridge = _bridge(ScriptedUnit(_optional_times_out), CORE, OPTIONAL)
+
+    data = await bridge.async_read_data()
+
+    assert data[CORE.key] == 1
+    assert data[OPTIONAL.key] is None
+    # Not pruned: the next poll tries the block again.
+    assert OPTIONAL.address in [request.start_address for request in bridge._read_plan]
+
+
+OPTIONAL_2 = RegisterDefinition(
+    key="session_max_current_a",
+    name="Session max current",
+    address=1100,
+    count=1,
+    register_type="holding",
+    data_type="uint16",
+    entity="sensor",
+    optional=True,
+)
+
+
+def _optional_requests(unit: ScriptedUnit, address: int) -> int:
+    return sum(1 for _kind, requested, _count in unit.requests if requested == address)
+
+
+async def test_optional_block_backs_off_after_repeated_timeouts(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A silent block is skipped for a while with one warning, then probed again."""
+
+    answers = False
+
+    async def _optional(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == OPTIONAL.address and not answers:
+            raise ModbusTimeoutError()
+        return [1] * count
+
+    unit = ScriptedUnit(_optional)
+    bridge = _bridge(unit, CORE, OPTIONAL)
+    clock = 1000.0
+    bridge._clock = lambda: clock
+
+    for _ in range(OPTIONAL_BLOCK_FAILURE_LIMIT):
+        assert (await bridge.async_read_data())[CORE.key] == 1
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert f"@{OPTIONAL.address}" in warnings[0].getMessage()
+
+    # Skipped during the backoff: no request, the value is unknown.
+    unit.requests.clear()
+    clock += OPTIONAL_BLOCK_BACKOFF - 1
+    data = await bridge.async_read_data()
+    assert _optional_requests(unit, OPTIONAL.address) == 0
+    assert data[OPTIONAL.key] is None
+    assert data[CORE.key] == 1
+
+    # After the backoff the block is probed again and comes back.
+    answers = True
+    clock += 2
+    data = await bridge.async_read_data()
+    assert _optional_requests(unit, OPTIONAL.address) == 1
+    assert data[OPTIONAL.key] is not None
+    assert any("answers again" in r.getMessage() for r in caplog.records)
+
+
+async def test_failed_probe_backs_off_again_without_a_second_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A probe that fails starts the next backoff at once, logged at debug level."""
+
+    async def _optional_times_out(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == OPTIONAL.address:
+            raise ModbusTimeoutError()
+        return [1] * count
+
+    unit = ScriptedUnit(_optional_times_out)
+    bridge = _bridge(unit, CORE, OPTIONAL)
+    clock = 1000.0
+    bridge._clock = lambda: clock
+    for _ in range(OPTIONAL_BLOCK_FAILURE_LIMIT):
+        await bridge.async_read_data()
+
+    clock += OPTIONAL_BLOCK_BACKOFF + 1
+    await bridge.async_read_data()  # the probe, which fails
+    unit.requests.clear()
+    clock += 1
+    await bridge.async_read_data()
+
+    assert _optional_requests(unit, OPTIONAL.address) == 0
+    assert len([r for r in caplog.records if r.levelname == "WARNING"]) == 1
+
+
+async def test_remaining_optional_blocks_skipped_after_a_timeout() -> None:
+    """After one optional timeout, the poll reads no further optional blocks.
+
+    The bulk read shares one OPERATION_TIMEOUT; several silent optional
+    blocks in one poll would use it up and lose the core data.
+    """
+
+    async def _optional_silent(_kind: str, address: int, count: int) -> list[int] | None:
+        if address in (OPTIONAL.address, OPTIONAL_2.address):
+            raise ModbusTimeoutError()
+        return [1] * count
+
+    unit = ScriptedUnit(_optional_silent)
+    bridge = _bridge(unit, CORE, OPTIONAL_2, OPTIONAL)
+    data = await bridge.async_read_data()
+
+    assert data[CORE.key] == 1
+    assert data[OPTIONAL.key] is None
+    assert data[OPTIONAL_2.key] is None
+    assert (
+        _optional_requests(unit, OPTIONAL_2.address) + _optional_requests(unit, OPTIONAL.address)
+        == 1
+    )
+
+
+async def test_single_timeout_keeps_the_last_values_until_the_backoff() -> None:
+    """One lost answer keeps the block's last values; the backoff clears them."""
+
+    answers = True
+
+    async def _flaky(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == OPTIONAL.address and not answers:
+            raise ModbusTimeoutError()
+        return [1] * count
+
+    bridge = _bridge(ScriptedUnit(_flaky), CORE, OPTIONAL)
+    good = (await bridge.async_read_data())[OPTIONAL.key]
+    assert good is not None
+
+    answers = False
+    for _ in range(OPTIONAL_BLOCK_FAILURE_LIMIT - 1):
+        assert (await bridge.async_read_data())[OPTIONAL.key] == good
+    # The third timeout starts the backoff: now the value is unknown.
+    assert (await bridge.async_read_data())[OPTIONAL.key] is None
+
+
+async def test_failing_optional_block_is_read_last() -> None:
+    """A silent block that comes first in the plan no longer blanks the others."""
+
+    silent = RegisterDefinition(
+        key="phase_switch",
+        name="Phase switch",
+        address=405,
+        count=1,
+        register_type="holding",
+        data_type="uint16",
+        entity="sensor",
+        optional=True,
+    )
+    answering = RegisterDefinition(
+        key="voltage_l1",
+        name="Voltage L1",
+        address=1014,
+        count=1,
+        register_type="input",
+        data_type="uint16",
+        entity="sensor",
+        optional=True,
+    )
+
+    async def _silent(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == silent.address:
+            raise ModbusTimeoutError()
+        return [230] * count
+
+    unit = ScriptedUnit(_silent)
+    bridge = _bridge(unit, CORE, silent, answering)
+
+    # First poll: 405 is read first and times out, so 1014 is skipped.
+    assert (await bridge.async_read_data())[answering.key] is None
+    # From now on 405 is read last, and 1014 answers in every poll.
+    for _ in range(OPTIONAL_BLOCK_FAILURE_LIMIT):
+        unit.requests.clear()
+        data = await bridge.async_read_data()
+        assert data[answering.key] == 230
+        addresses = [address for _kind, address, _count in unit.requests]
+        if silent.address in addresses:
+            assert addresses.index(answering.address) < addresses.index(silent.address)
+
+
+async def test_optional_block_failure_count_resets_after_an_answer() -> None:
+    """Only failures in a row count: an answer in between starts again from zero."""
+
+    answers = iter([False, False, True, False, False])
+
+    async def _flaky(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == OPTIONAL.address and not next(answers):
+            raise ModbusTimeoutError()
+        return [1] * count
+
+    bridge = _bridge(ScriptedUnit(_flaky), CORE, OPTIONAL)
+    for _ in range(5):
+        await bridge.async_read_data()
+
+    assert OPTIONAL.address in [request.start_address for request in bridge._read_plan]
+
+
+async def test_life_bit_write_happens_even_if_reads_fail() -> None:
+    """A failed comTimeout read must not gate the keep-alive write."""
 
     unit = ScriptedUnit()
     interval = await _bridge(unit)._async_life_bit_cycle()
