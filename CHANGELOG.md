@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-17 - Separate REST API host, for evcc's Modbus proxy
+
 ### Added
 
 - **The REST API can use a different host than Modbus.** Under ⋮ → **Configure**, the new optional *REST API host* field sets the address of the wallbox web interface, for example when Modbus goes through a gateway. Leave it empty to use the Modbus host, as before. It takes a hostname or IP address only; a scheme, port or path is rejected. Use it with evcc's Modbus proxy (see `docs/support.md`). The device page links to this host, and diagnostics redact it ([#171](https://github.com/tomwellnitz/Webasto-Next-Modbus/pull/171), thanks to [@beschoenen](https://github.com/beschoenen)).
