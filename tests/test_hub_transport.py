@@ -405,6 +405,71 @@ async def test_remaining_optional_blocks_skipped_after_a_timeout() -> None:
     )
 
 
+async def test_single_timeout_keeps_the_last_values_until_the_backoff() -> None:
+    """One lost answer keeps the block's last values; the backoff clears them."""
+
+    answers = True
+
+    async def _flaky(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == OPTIONAL.address and not answers:
+            raise ModbusTimeoutError()
+        return [1] * count
+
+    bridge = _bridge(ScriptedUnit(_flaky), CORE, OPTIONAL)
+    good = (await bridge.async_read_data())[OPTIONAL.key]
+    assert good is not None
+
+    answers = False
+    for _ in range(OPTIONAL_BLOCK_FAILURE_LIMIT - 1):
+        assert (await bridge.async_read_data())[OPTIONAL.key] == good
+    # The third timeout starts the backoff: now the value is unknown.
+    assert (await bridge.async_read_data())[OPTIONAL.key] is None
+
+
+async def test_failing_optional_block_is_read_last() -> None:
+    """A silent block that comes first in the plan no longer blanks the others."""
+
+    silent = RegisterDefinition(
+        key="phase_switch",
+        name="Phase switch",
+        address=405,
+        count=1,
+        register_type="holding",
+        data_type="uint16",
+        entity="sensor",
+        optional=True,
+    )
+    answering = RegisterDefinition(
+        key="voltage_l1",
+        name="Voltage L1",
+        address=1014,
+        count=1,
+        register_type="input",
+        data_type="uint16",
+        entity="sensor",
+        optional=True,
+    )
+
+    async def _silent(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == silent.address:
+            raise ModbusTimeoutError()
+        return [230] * count
+
+    unit = ScriptedUnit(_silent)
+    bridge = _bridge(unit, CORE, silent, answering)
+
+    # First poll: 405 is read first and times out, so 1014 is skipped.
+    assert (await bridge.async_read_data())[answering.key] is None
+    # From now on 405 is read last, and 1014 answers in every poll.
+    for _ in range(OPTIONAL_BLOCK_FAILURE_LIMIT):
+        unit.requests.clear()
+        data = await bridge.async_read_data()
+        assert data[answering.key] == 230
+        addresses = [address for _kind, address, _count in unit.requests]
+        if silent.address in addresses:
+            assert addresses.index(answering.address) < addresses.index(silent.address)
+
+
 async def test_optional_block_failure_count_resets_after_an_answer() -> None:
     """Only failures in a row count: an answer in between starts again from zero."""
 

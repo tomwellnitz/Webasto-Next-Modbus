@@ -265,6 +265,10 @@ class ModbusBridge:
         self._optional_block_skip_until: dict[int, float] = {}
         # Blocks that were backed off at least once (warned about once).
         self._optional_block_warned: set[int] = set()
+        # Last good values of each optional block. A block that failed, or
+        # that this poll skipped, keeps them until it is backed off, so one
+        # lost answer does not make its entities unknown.
+        self._optional_block_values: dict[int, dict[str, float | int | str | None]] = {}
         self._clock: Callable[[], float] = time.monotonic
         self._life_bit_task: asyncio.Task[None] | None = None
         # Set by the coordinator after a successful poll; wakes the life-bit
@@ -553,14 +557,26 @@ class ModbusBridge:
         # second silent block could use up the budget and lose the core data.
         optional_timed_out = False
         now = self._clock()
-        for request in self._read_plan:
+        # Read optional blocks that failed before last: a timeout on one of
+        # them then skips no block that answers.
+        plan = sorted(
+            self._read_plan,
+            key=lambda r: (
+                r.start_address in self._optional_block_failures
+                and all(reg.optional for reg in r.registers)
+            ),
+        )
+        for request in plan:
             optional_block = all(reg.optional for reg in request.registers)
-            if optional_block and (
-                optional_timed_out
-                or self._optional_block_skip_until.get(request.start_address, 0.0) > now
+            if (
+                optional_block
+                and self._optional_block_skip_until.get(request.start_address, 0.0) > now
             ):
                 for definition in request.registers:
                     data[definition.key] = None
+                continue
+            if optional_block and optional_timed_out:
+                self._keep_last_values(request, data)
                 continue
             try:
                 registers = await self._read_block(
@@ -586,6 +602,7 @@ class ModbusBridge:
                         detail,
                     )
                     self._read_plan = tuple(r for r in self._read_plan if r is not request)
+                    self._optional_block_values.pop(request.start_address, None)
                 elif optional_block:
                     _LOGGER.debug(
                         "Optional register block @%s temporarily failed: %s",
@@ -617,6 +634,7 @@ class ModbusBridge:
                     # The count stays at the limit: a failed probe after the
                     # backoff starts the next backoff at once.
                     self._optional_block_skip_until[address] = now + OPTIONAL_BLOCK_BACKOFF
+                    self._optional_block_values.pop(address, None)
                     warned = address in self._optional_block_warned
                     log = _LOGGER.debug if warned else _LOGGER.warning
                     self._optional_block_warned.add(address)
@@ -636,8 +654,7 @@ class ModbusBridge:
                         OPTIONAL_BLOCK_FAILURE_LIMIT,
                         err,
                     )
-                for definition in request.registers:
-                    data[definition.key] = None
+                self._keep_last_values(request, data)
                 continue
 
             read_any = True
@@ -658,8 +675,21 @@ class ModbusBridge:
                     data[definition.key] = None
                     continue
                 data[definition.key] = _decode_register(definition, register_values)
+            if all(reg.optional for reg in request.registers):
+                self._optional_block_values[request.start_address] = {
+                    definition.key: data[definition.key] for definition in request.registers
+                }
 
         return data
+
+    def _keep_last_values(
+        self, request: ReadRequest, data: dict[str, float | int | str | None]
+    ) -> None:
+        """Fill a block that was not read with its last good values (or None)."""
+
+        last = self._optional_block_values.get(request.start_address, {})
+        for definition in request.registers:
+            data[definition.key] = last.get(definition.key)
 
     async def _async_write_register_once(self, register: RegisterDefinition, value: int) -> None:
         try:
