@@ -301,6 +301,9 @@
       },
       "phase_switch": {
         "name": "Three-phase charging"
+      },
+      "lockable_cable": {
+        "name": "Cable locking"
       }
     },
     "select": {
@@ -373,6 +376,9 @@
     },
     "rest_update_failed": {
       "message": "Reading data from the wallbox web interface failed: {error}"
+    },
+    "set_lockable_cable_failed": {
+      "message": "Failed to change cable locking: {error}"
     }
   },
   "device_automation": {

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import WebastoConfigEntry
-from .const import DOMAIN, RegisterDefinition, get_switch_registers, rest_host
+from .const import DOMAIN, MODEL_UNITE, RegisterDefinition, get_switch_registers, rest_host
 from .coordinator import WebastoDataCoordinator
 from .entity import (
     WebastoRegisterEntity,
@@ -18,7 +18,7 @@ from .entity import (
     pending_started,
 )
 from .hub import ModbusBridge
-from .rest_client import RestClientError
+from .rest_client import RestClientError, RestData
 from .rest_coordinator import WebastoRestCoordinator
 
 PARALLEL_UPDATES = 0
@@ -47,7 +47,8 @@ async def async_setup_entry(
     ]
 
     # Free charging is a REST setting (Next and Unite).
-    if (rest := runtime.rest_coordinator) is not None:
+    rest = runtime.rest_coordinator
+    if rest is not None:
         entities.append(
             WebastoFreeChargingSwitch(
                 rest,
@@ -58,6 +59,31 @@ async def async_setup_entry(
         )
 
     async_add_entities(entities)
+
+    # Cable locking is a Unite setting. The REST data arrives after setup, so
+    # the switch is added once the wallbox reports the field.
+    if rest is not None and runtime.model == MODEL_UNITE:
+        added = False
+
+        @callback
+        def _add_cable_locking_when_reported() -> None:
+            nonlocal added
+            if added or rest.data is None or rest.data.lockable_cable is None:
+                return
+            added = True
+            async_add_entities(
+                [
+                    WebastoCableLockingSwitch(
+                        rest,
+                        host,
+                        runtime.device_name,
+                        runtime.coordinator.device_model_name,
+                    )
+                ]
+            )
+
+        entry.async_on_unload(rest.async_add_listener(_add_cable_locking_when_reported))
+        _add_cable_locking_when_reported()
 
 
 class WebastoPhaseSwitch(WebastoRegisterEntity, SwitchEntity):
@@ -142,31 +168,41 @@ class WebastoPhaseSwitch(WebastoRegisterEntity, SwitchEntity):
         await self.coordinator.async_request_refresh()
 
 
-class WebastoFreeChargingSwitch(WebastoRestEntity, SwitchEntity):
-    """Switch entity for Free Charging mode via REST API."""
+class _WebastoRestSwitch(WebastoRestEntity, SwitchEntity):
+    """Switch for a boolean REST setting, with an optimistic state until confirmed."""
 
     _attr_has_entity_name = True
     _attr_device_class = SwitchDeviceClass.SWITCH
     _attr_entity_category = EntityCategory.CONFIG
+    _error_key: str
 
     def __init__(
         self,
         coordinator: WebastoRestCoordinator,
         host: str,
+        key: str,
         device_name: str,
         model_name: str,
     ) -> None:
-        """Initialize the Free Charging switch."""
-        super().__init__(coordinator, host, "free_charging", device_name, model_name)
+        """Initialize the switch."""
+        super().__init__(coordinator, host, key, device_name, model_name)
         self._pending_state: bool | None = None
         self._pending_since = 0.0
         self._attr_is_on: bool | None = None
         self._update_from_rest()
 
+    def _rest_value(self, rest_data: RestData) -> bool | None:
+        """Return the setting from the REST data."""
+        raise NotImplementedError
+
+    async def _async_write(self, enabled: bool) -> None:
+        """Write the setting over the REST API."""
+        raise NotImplementedError
+
     def _update_from_rest(self) -> None:
         """Derive the state from the latest REST data."""
         rest_data = self.rest_data
-        current = None if rest_data is None else rest_data.free_charging_enabled
+        current = None if rest_data is None else self._rest_value(rest_data)
         # Drop the optimistic value once the wallbox confirms it via REST.
         if self._pending_state is not None and (
             current == self._pending_state or pending_expired(self._pending_since)
@@ -183,15 +219,15 @@ class WebastoFreeChargingSwitch(WebastoRestEntity, SwitchEntity):
         super()._handle_coordinator_update()
 
     async def async_turn_on(self, **kwargs: object) -> None:
-        """Enable free charging."""
-        await self._set_free_charging(enabled=True)
+        """Turn the setting on."""
+        await self._async_set(enabled=True)
 
     async def async_turn_off(self, **kwargs: object) -> None:
-        """Disable free charging."""
-        await self._set_free_charging(enabled=False)
+        """Turn the setting off."""
+        await self._async_set(enabled=False)
 
-    async def _set_free_charging(self, enabled: bool) -> None:
-        """Set free charging state via REST API."""
+    async def _async_set(self, enabled: bool) -> None:
+        """Set the setting via the REST API."""
 
         self._pending_state = enabled
         self._pending_since = pending_started()
@@ -199,14 +235,14 @@ class WebastoFreeChargingSwitch(WebastoRestEntity, SwitchEntity):
         self.async_write_ha_state()
 
         try:
-            await self.rest_client.set_free_charging(enabled)
+            await self._async_write(enabled)
         except (RestClientError, ValueError) as err:
             self._pending_state = None
             self._update_from_rest()
             self.async_write_ha_state()
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
-                translation_key="set_free_charging_failed",
+                translation_key=self._error_key,
                 translation_placeholders={"error": str(err)},
             ) from err
 
@@ -217,3 +253,52 @@ class WebastoFreeChargingSwitch(WebastoRestEntity, SwitchEntity):
         # Re-fetch the REST data now (regular polling is throttled) so the UI
         # shows the state the wallbox actually has.
         await self.coordinator.async_refresh_after_write()
+
+
+class WebastoFreeChargingSwitch(_WebastoRestSwitch):
+    """Switch entity for Free Charging mode via REST API."""
+
+    _error_key = "set_free_charging_failed"
+
+    def __init__(
+        self,
+        coordinator: WebastoRestCoordinator,
+        host: str,
+        device_name: str,
+        model_name: str,
+    ) -> None:
+        """Initialize the Free Charging switch."""
+        super().__init__(coordinator, host, "free_charging", device_name, model_name)
+
+    def _rest_value(self, rest_data: RestData) -> bool | None:
+        return rest_data.free_charging_enabled
+
+    async def _async_write(self, enabled: bool) -> None:
+        await self.rest_client.set_free_charging(enabled)
+
+
+class WebastoCableLockingSwitch(_WebastoRestSwitch):
+    """Switch for the Unite cable locking setting (installationSettings.lockableCable).
+
+    An installer setting: disabled by default, so a tap or an automation does
+    not change it by accident.
+    """
+
+    _attr_entity_registry_enabled_default = False
+    _error_key = "set_lockable_cable_failed"
+
+    def __init__(
+        self,
+        coordinator: WebastoRestCoordinator,
+        host: str,
+        device_name: str,
+        model_name: str,
+    ) -> None:
+        """Initialize the cable locking switch."""
+        super().__init__(coordinator, host, "lockable_cable", device_name, model_name)
+
+    def _rest_value(self, rest_data: RestData) -> bool | None:
+        return rest_data.lockable_cable
+
+    async def _async_write(self, enabled: bool) -> None:
+        await self.rest_client.set_lockable_cable(enabled)

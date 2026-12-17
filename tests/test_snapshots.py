@@ -90,6 +90,7 @@ def _mock_unite_api(aioclient_mock: AiohttpClientMocker) -> None:
             {"fieldKey": "ocppConfigurations.freeModeRfid", "value": "TAG-0001"},
             {"fieldKey": "generalSettings.ledDimmingLevel", "value": "mid"},
             {"fieldKey": "generalSettings.randomisedDelayMaximumDuration", "value": "600"},
+            {"fieldKey": "installationSettings.lockableCable", "value": "1"},
         ],
         headers=JSON,
     )

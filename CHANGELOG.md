@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Cable locking switch on the Unite** (REST API). It shows and changes the wallbox setting `installationSettings.lockableCable`. The switch appears only when the wallbox reports this setting. It is an installer setting, so it starts disabled: enable it on the device page.
+
 ## [2.1.1] - 2026-12-17 - Settings and REST fixes
 
 ### Fixed

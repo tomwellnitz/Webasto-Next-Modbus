@@ -19,6 +19,7 @@ UNITE_FIELDS = [
     {"fieldKey": "ocppConfigurations.freeModeRfid", "value": "TAG-123"},
     {"fieldKey": "generalSettings.ledDimmingLevel", "value": "mid"},
     {"fieldKey": "generalSettings.randomisedDelayMaximumDuration", "value": 0},
+    {"fieldKey": "installationSettings.lockableCable", "value": "1"},
 ]
 
 
@@ -45,6 +46,7 @@ async def test_unite_get_data_parses_configuration_fields() -> None:
     assert data.free_charging_tag_id == "TAG-123"
     assert data.led_dimming_level == "mid"
     assert data.randomised_delay == 0
+    assert data.lockable_cable is True
     # Diagnostic sensors are not available on the Unite.
     assert data.comboard_sw_version is None
 
@@ -98,6 +100,28 @@ async def test_unite_set_free_charging_payload() -> None:
             }
         ]
     )
+
+
+@pytest.mark.parametrize(("enabled", "value"), [(True, "1"), (False, "0")])
+async def test_unite_set_lockable_cable_payload(enabled: bool, value: str) -> None:
+    client = _unite_client()
+    client._update_config = AsyncMock()  # type: ignore[method-assign]
+
+    await client.set_lockable_cable(enabled)
+
+    client._update_config.assert_awaited_once_with(
+        [{"fieldKey": "installationSettings.lockableCable", "value": value}]
+    )
+
+
+async def test_next_rejects_lockable_cable() -> None:
+    client = _next_client()
+    client._update_config = AsyncMock()  # type: ignore[method-assign]
+
+    with pytest.raises(RestClientError):
+        await client.set_lockable_cable(True)
+
+    client._update_config.assert_not_awaited()
 
 
 async def test_unite_set_free_charging_tag_payload() -> None:

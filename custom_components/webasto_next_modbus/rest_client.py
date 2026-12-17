@@ -111,6 +111,7 @@ class RestData:
     # Unite-only settings (served via /api/configuration-fields/)
     led_dimming_level: str | None = None
     randomised_delay: int | None = None
+    lockable_cable: bool | None = None
 
 
 def _expect_list(result: Any, path: str) -> list[Any]:
@@ -404,6 +405,20 @@ class RestClient:
             [self._unite_update("generalSettings.randomisedDelayMaximumDuration", str(seconds))]
         )
 
+    async def set_lockable_cable(self, enabled: bool) -> None:
+        """Turn cable locking on or off (Unite only).
+
+        Raises:
+            RestClientError: If called on a non-Unite model or the request fails.
+        """
+        if not self._is_unite:
+            msg = "Cable locking is only available on the Unite"
+            raise RestClientError(msg)
+
+        await self._update_config(
+            [self._unite_update("installationSettings.lockableCable", "1" if enabled else "0")]
+        )
+
     async def set_free_charging(self, enabled: bool) -> None:
         """Enable or disable free charging mode.
 
@@ -683,6 +698,8 @@ class RestClient:
                 values["led_dimming_level"] = value if value in UNITE_LED_DIMMING_LEVELS else None
             elif key == "generalSettings.randomisedDelayMaximumDuration":
                 values["randomised_delay"] = self._safe_int(value)
+            elif key == "installationSettings.lockableCable":
+                values["lockable_cable"] = self._parse_bool(value)
 
     @staticmethod
     def _parse_bool(value: Any) -> bool | None:
