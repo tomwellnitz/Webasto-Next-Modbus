@@ -15,6 +15,7 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.test_util.aiohttp import (
     AiohttpClientMocker,
@@ -118,6 +119,8 @@ async def test_rest_entities_and_device_info(
 
     assert hass.states.get("switch.wallbox_free_charging").state == "off"
     assert hass.states.get("number.wallbox_led_brightness").state == "40.0"
+    # Cable locking is a Unite setting.
+    assert hass.states.get("switch.wallbox_cable_locking") is None
     assert hass.states.get("sensor.wallbox_active_errors").state == "ok"
 
     devices = dr.async_entries_for_config_entry(dr.async_get(hass), rest_entry.entry_id)
@@ -264,6 +267,38 @@ async def test_unite_gets_no_next_only_sensors(
     assert hass.states.get("switch.wallbox_free_charging").state == "on"
     assert hass.states.get("sensor.wallbox_active_errors") is None
     assert hass.states.get("sensor.wallbox_plug_cycles") is None
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("reported", [True, False])
+async def test_unite_cable_locking_only_when_reported_and_disabled(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    wallbox: VirtualWallboxState,
+    reported: bool,
+) -> None:
+    """The switch exists only when the wallbox reports the field, and starts disabled."""
+
+    entry = make_config_entry(options={**REST_OPTIONS, CONF_MODEL: MODEL_UNITE}, model=MODEL_UNITE)
+    fields = [{"fieldKey": "ocppConfigurations.freeModeActive", "value": "TRUE"}]
+    if reported:
+        fields.append({"fieldKey": "installationSettings.lockableCable", "value": "0"})
+    aioclient_mock.post(f"{BASE}/login", json={"access_token": "t"}, headers=JSON)
+    aioclient_mock.get(f"{BASE}/configuration-fields/", json=fields, headers=JSON)
+    await _setup(hass, entry)
+
+    unique_id = f"{entry.runtime_data.device_slug}-rest-lockable_cable"
+    entity_id = er.async_get(hass).async_get_entity_id("switch", DOMAIN, unique_id)
+    assert hass.states.get("switch.wallbox_cable_locking") is None
+    if reported:
+        assert entity_id is not None
+        registry_entry = er.async_get(hass).async_get(entity_id)
+        assert registry_entry is not None
+        assert registry_entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    else:
+        assert entity_id is None
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

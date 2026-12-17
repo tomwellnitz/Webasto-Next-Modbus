@@ -25,9 +25,11 @@ Some niche entities start **disabled** and can be enabled on the device page: th
 | Sensors | Comboard and powerboard firmware, plug cycles and error counter (diagnostic); signal voltages L1/L2/L3, active errors | |
 | Numbers | LED brightness (0–100 %) | Randomised start delay (0–1800 s) |
 | Selects | | LED dimming level |
-| Switches | Free charging | Free charging |
+| Switches | Free charging | Free charging; cable locking |
 | Text | Free charging tag ID | Free charging tag ID |
 | Buttons | Restart wallbox | Restart wallbox |
+
+*Cable locking* keeps a cable plugged into the Unite's socket locked while no car is connected (with a car connected, the cable is always locked). It changes the installer setting `installationSettings.lockableCable`. It appears only when the wallbox reports this setting, and it starts **disabled**: enable it on the device page.
 
 On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. On the Unite, the integration does not read them yet.
 

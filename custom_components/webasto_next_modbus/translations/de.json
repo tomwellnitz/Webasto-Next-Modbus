@@ -270,6 +270,9 @@
       },
       "phase_switch": {
         "name": "Dreiphasiges Laden"
+      },
+      "lockable_cable": {
+        "name": "Kabelverriegelung"
       }
     },
     "select": {
@@ -373,6 +376,9 @@
     },
     "rest_update_failed": {
       "message": "Daten konnten nicht von der Weboberfläche der Wallbox gelesen werden: {error}"
+    },
+    "set_lockable_cable_failed": {
+      "message": "Kabelverriegelung konnte nicht geändert werden: {error}"
     }
   },
   "device_automation": {

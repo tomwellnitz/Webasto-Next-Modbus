@@ -141,6 +141,12 @@
       },
       "phase_switch": {
         "default": "mdi:transmission-tower"
+      },
+      "lockable_cable": {
+        "default": "mdi:lock",
+        "state": {
+          "off": "mdi:lock-open-variant"
+        }
       }
     },
     "select": {

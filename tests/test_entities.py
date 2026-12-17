@@ -668,6 +668,55 @@ async def test_phase_switch_shows_real_mode_when_write_is_not_applied(
     assert switch._pending_state is None
 
 
+async def test_cable_locking_switch_writes_and_keeps_the_new_state() -> None:
+    """Turning cable locking off writes it and waits for the REST confirmation."""
+
+    from custom_components.webasto_next_modbus.switch import WebastoCableLockingSwitch
+
+    rest = _DummyRestCoordinator(MagicMock(lockable_cable=True))
+    rest.client.set_lockable_cable = AsyncMock()
+
+    switch = WebastoCableLockingSwitch(rest, "192.0.2.51", DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+    switch.hass = MagicMock()
+    switch.async_write_ha_state = MagicMock()
+    assert switch.is_on is True
+
+    async def _refresh() -> None:
+        rest.data = MagicMock(lockable_cable=False)
+        switch._handle_coordinator_update()
+
+    rest.async_refresh_after_write.side_effect = _refresh
+
+    await switch.async_turn_off()
+
+    rest.client.set_lockable_cable.assert_awaited_once_with(False)
+    assert switch.is_on is False
+    assert switch._pending_state is None
+
+
+async def test_cable_locking_switch_reverts_when_the_write_fails() -> None:
+    """A failed write restores the REST state and raises a translated error."""
+
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.webasto_next_modbus.rest_client import RestClientError
+    from custom_components.webasto_next_modbus.switch import WebastoCableLockingSwitch
+
+    rest = _DummyRestCoordinator(MagicMock(lockable_cable=True))
+    rest.client.set_lockable_cable = AsyncMock(side_effect=RestClientError("boom"))
+
+    switch = WebastoCableLockingSwitch(rest, "192.0.2.51", DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+    switch.hass = MagicMock()
+    switch.async_write_ha_state = MagicMock()
+
+    with pytest.raises(HomeAssistantError) as err:
+        await switch.async_turn_off()
+
+    assert err.value.translation_key == "set_lockable_cable_failed"
+    assert switch.is_on is True
+    rest.async_refresh_after_write.assert_not_awaited()
+
+
 async def test_phase_switch_writes_and_reads_back(coordinator_fixture) -> None:
     """The Unite phase switch writes register 405 and reflects number_of_phases."""
 

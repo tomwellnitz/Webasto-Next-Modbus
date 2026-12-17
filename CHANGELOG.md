@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Cable locking switch on the Unite** (REST API). On the Unite's Type 2 socket, it keeps a cable plugged into the wallbox locked while no car is connected; with a car connected the cable is always locked. It shows and changes the wallbox setting `installationSettings.lockableCable`. The switch appears only when the wallbox reports this setting. It is an installer setting, so it starts disabled: enable it on the device page ([#175](https://github.com/tomwellnitz/Webasto-Next-Modbus/pull/175), thanks to [@beschoenen](https://github.com/beschoenen)).
+
 ## [2.1.1] - 2026-12-17 - Settings and REST fixes
 
 ### Fixed
