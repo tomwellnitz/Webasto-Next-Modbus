@@ -18,9 +18,14 @@ from modbus_connection import (
 )
 
 from custom_components.webasto_next_modbus import hub as hub_module
-from custom_components.webasto_next_modbus.const import RegisterDefinition, get_register
+from custom_components.webasto_next_modbus.const import (
+    MODEL_UNITE,
+    RegisterDefinition,
+    get_register,
+)
 from custom_components.webasto_next_modbus.hub import (
     LIFE_BIT_DEFAULT_COM_TIMEOUT,
+    LIFE_BIT_DEFAULT_COM_TIMEOUT_UNITE,
     LIFE_BIT_MAX_INTERVAL,
     LIFE_BIT_MIN_INTERVAL,
     READ_ATTEMPTS,
@@ -267,18 +272,13 @@ async def test_optional_block_pruned_only_when_unsupported(error: Exception, pru
     assert (OPTIONAL.address in remaining) is not pruned
 
 
-async def test_life_bit_write_happens_even_if_reads_fail() -> None:
-    """A failed comTimeout read must not gate the keep-alive write."""
+async def test_life_bit_cycle_without_a_polled_timeout_uses_the_default() -> None:
+    """Before the first poll reports comTimeout, the model's default applies."""
 
-    async def _reads_fail(kind: str, address: int, _count: int) -> list[int] | None:
-        if kind == "write":
-            return None
-        raise ModbusTimeoutError(f"read @{address} timed out")
-
-    unit = ScriptedUnit(_reads_fail)
+    unit = ScriptedUnit()
     interval = await _bridge(unit)._async_life_bit_cycle()
 
-    assert [request for request in unit.requests if request[0] == "write"] == [("write", 6000, 1)]
+    assert unit.requests == [("write", 6000, 1)]
     assert interval == LIFE_BIT_DEFAULT_COM_TIMEOUT / 2
 
 
@@ -299,20 +299,67 @@ def test_life_bit_interval_is_half_the_com_timeout(com_timeout: object, expected
     assert life_bit_interval(com_timeout) == expected
 
 
-async def test_life_bit_cycle_writes_one_and_returns_interval() -> None:
+@pytest.mark.parametrize(
+    ("com_timeout", "expected"),
+    [
+        (60, 15.0),
+        (20, 5.0),
+        (6, LIFE_BIT_MIN_INTERVAL),
+        (600, LIFE_BIT_MAX_INTERVAL),
+        (0, LIFE_BIT_DEFAULT_COM_TIMEOUT_UNITE / 4),
+        (None, LIFE_BIT_DEFAULT_COM_TIMEOUT_UNITE / 4),
+    ],
+)
+def test_unite_life_bit_interval_is_a_quarter_of_the_com_timeout(
+    com_timeout: object, expected: float
+) -> None:
+    """The Unite gets the margin evcc's Vestel driver uses (comTimeout/4, 20 s default)."""
+
+    assert life_bit_interval(com_timeout, MODEL_UNITE) == expected
+
+
+async def test_unite_bridge_uses_unite_keep_alive_interval() -> None:
+    """The bridge passes its model on: a Unite without a polled 2002 writes every 5 s."""
+
+    bridge = ModbusBridge(
+        ScriptedUnit(), host="wallbox", port=502, unit_id=255, registers=(CORE,), model=MODEL_UNITE
+    )
+
+    assert await bridge._async_life_bit_cycle() == 5.0
+
+
+async def test_life_bit_cycle_only_writes_and_uses_the_polled_timeout() -> None:
+    """The cycle sends nothing but the write; comTimeout comes from the regular poll.
+
+    A read of 2002 inside the cycle (with retries, up to OPERATION_TIMEOUT)
+    would stretch the gap between two writes past a short comTimeout.
+    """
+
     async def _wallbox(kind: str, address: int, count: int) -> list[int] | None:
         if kind == "write":
             return None
         return {2002: [20]}.get(address, [1] * count)
 
     unit = ScriptedUnit(_wallbox)
-    interval = await _bridge(unit)._async_life_bit_cycle()
+    bridge = _bridge(unit, CORE, get_register("failsafe_timeout_s"))
+    await bridge.async_read_data()
+    unit.requests.clear()
 
-    # Only comTimeout is read. The life bit itself is not read back: the
-    # wallbox clears it about comTimeout/2 after the write, so right before
-    # the next write it still holds our 1.
-    assert unit.requests == [("holding", 2002, 1), ("write", 6000, 1)]
+    interval = await bridge._async_life_bit_cycle()
+
+    # The life bit itself is not read back either: the wallbox clears it about
+    # comTimeout/2 after the write, so before the next write it still holds 1.
+    assert unit.requests == [("write", 6000, 1)]
     assert interval == 10.0
+
+
+async def test_life_bit_interval_follows_a_written_timeout() -> None:
+    """set_failsafe writes 2002: the next keep-alive uses the new timeout at once."""
+
+    bridge = _bridge(ScriptedUnit())
+    await bridge.async_write_register(get_register("failsafe_timeout_s"), 6)
+
+    assert await bridge._async_life_bit_cycle() == 3.0
 
 
 async def test_life_bit_backoff_ends_when_wallbox_reachable() -> None:

@@ -17,6 +17,8 @@ from modbus_connection import (
 )
 
 from .const import (
+    MODEL_NEXT,
+    MODEL_UNITE,
     REGISTER_TYPE,
     SESSION_COMMAND_IDLE_VALUE,
     SESSION_COMMAND_RESET_DELAY,
@@ -50,6 +52,12 @@ REQUEST_TIMEOUT: Final = 5.0  # seconds
 # interval is clamped so a 0/garbage timeout can't spin the loop and a long
 # timeout doesn't leave the wallbox unattended for minutes.
 LIFE_BIT_DEFAULT_COM_TIMEOUT: Final = 60  # seconds, if 2002 can't be read
+# The Unite (a Vestel EVC04) gets a wider margin: write every comTimeout/4,
+# and assume its 20 s default when 2002 can't be read. evcc's Vestel driver,
+# which serves the Unite, uses the same values; at comTimeout/2 a write that
+# is late by a few seconds can already let the wallbox fall into fail-safe.
+LIFE_BIT_DEFAULT_COM_TIMEOUT_UNITE: Final = 20  # seconds
+LIFE_BIT_DIVISOR: Final = {MODEL_NEXT: 2, MODEL_UNITE: 4}
 LIFE_BIT_MIN_INTERVAL: Final = 2.0
 LIFE_BIT_MAX_INTERVAL: Final = 30.0
 
@@ -191,12 +199,17 @@ def _build_read_plan(definitions: Iterable[RegisterDefinition]) -> tuple[ReadReq
 T = TypeVar("T")
 
 
-def life_bit_interval(com_timeout: object) -> float:
+def life_bit_interval(com_timeout: object, model: str = MODEL_NEXT) -> float:
     """Return the keep-alive write interval for a comTimeout value (seconds)."""
 
     if not isinstance(com_timeout, (int, float)) or com_timeout <= 0:
-        com_timeout = LIFE_BIT_DEFAULT_COM_TIMEOUT
-    return float(min(max(com_timeout / 2, LIFE_BIT_MIN_INTERVAL), LIFE_BIT_MAX_INTERVAL))
+        com_timeout = (
+            LIFE_BIT_DEFAULT_COM_TIMEOUT_UNITE
+            if model == MODEL_UNITE
+            else LIFE_BIT_DEFAULT_COM_TIMEOUT
+        )
+    interval = com_timeout / LIFE_BIT_DIVISOR.get(model, 2)
+    return float(min(max(interval, LIFE_BIT_MIN_INTERVAL), LIFE_BIT_MAX_INTERVAL))
 
 
 class ModbusBridge:
@@ -219,8 +232,15 @@ class ModbusBridge:
         port: int,
         unit_id: int,
         registers: tuple[RegisterDefinition, ...] | None = None,
+        model: str = MODEL_NEXT,
     ) -> None:
         self._unit = unit
+        self._model = model
+        # comTimeout (register 2002) as last read by the regular poll or
+        # written by set_failsafe. The life-bit loop takes its interval from
+        # here instead of reading 2002 itself: that read, with retries, could
+        # take longer than a short comTimeout and delay the next write.
+        self._com_timeout: int | float | None = None
         self._host = host
         self._port = port
         self._unit_id = unit_id
@@ -312,24 +332,21 @@ class ModbusBridge:
                 _LOGGER.info("Life bit loop recovered")
                 warned = False
             backoff = LIFE_BIT_BACKOFF_MIN
-            # Fixed schedule: the time the cycle itself took counts against
-            # the interval, so slow responses don't stretch it past comTimeout.
+            # Fixed schedule from the start of the write: a slow write counts
+            # against the interval, so the next write is due one interval
+            # after the previous one began, whatever the wallbox's latency.
             await asyncio.sleep(max(0.0, interval - (loop.time() - cycle_start)))
 
     async def _async_life_bit_cycle(self) -> float:
-        """Write the life bit once and return the interval until the next write."""
+        """Write the life bit once and return the interval until the next write.
 
-        com_timeout: int | float | str | None = None
-        # A failed read must not keep the write below from happening: the
-        # write is what keeps the wallbox out of fail-safe.
-        try:
-            com_timeout = await self.async_read_register(get_register("failsafe_timeout_s"))
-        except WebastoModbusError as err:
-            _LOGGER.debug("Reading the fail-safe timeout failed, using the default: %s", err)
-        interval = life_bit_interval(com_timeout)
+        The cycle sends nothing but the write: comTimeout comes from the
+        regular poll (see ``_com_timeout``), so the time between two writes
+        is the interval, not the interval plus a slow read.
+        """
 
         await self.async_write_register(get_register("send_keepalive"), 1)
-        return interval
+        return life_bit_interval(self._com_timeout, self._model)
 
     async def _async_wait_reachable(self, delay: float) -> None:
         """Sleep up to ``delay`` seconds, waking early on notify_reachable()."""
@@ -422,7 +439,11 @@ class ModbusBridge:
     async def async_read_data(self) -> dict[str, float | int | str | None]:
         """Read all relevant registers and return a dictionary."""
 
-        return await self._call_with_retry(self._async_read_data_once, "bulk read", READ_ATTEMPTS)
+        data = await self._call_with_retry(self._async_read_data_once, "bulk read", READ_ATTEMPTS)
+        com_timeout = data.get("failsafe_timeout_s")
+        if isinstance(com_timeout, (int, float)):
+            self._com_timeout = com_timeout
+        return data
 
     async def async_write_register(self, register: RegisterDefinition, value: int) -> None:
         """Write a single holding register."""
@@ -435,6 +456,8 @@ class ModbusBridge:
             f"write register {register.key}",
             WRITE_ATTEMPTS,
         )
+        if register.key == "failsafe_timeout_s":
+            self._com_timeout = value
 
     async def async_send_session_command(self, value: int) -> None:
         """Start (1) or cancel (2) a charging session via register 5006.
