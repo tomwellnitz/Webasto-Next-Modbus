@@ -355,6 +355,21 @@ async def test_service_set_led_brightness_is_not_supported_on_unite() -> None:
 
 
 @pytest.mark.asyncio
+async def test_service_set_led_brightness_on_unite_without_rest() -> None:
+    """Without the REST API a Unite still gets the model error, not "enable REST"."""
+
+    runtime = _make_runtime()
+    runtime.model = MODEL_UNITE
+    runtime.rest_coordinator = None
+    call = _make_call({"brightness": 50}, hass=_make_hass({"entry": runtime}))
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _async_service_set_led_brightness(call)
+
+    assert err.value.translation_key == "led_brightness_unsupported"
+
+
+@pytest.mark.asyncio
 async def test_service_set_led_brightness_writes_on_next() -> None:
     """The Next still gets the brightness, followed by a REST refresh."""
 
