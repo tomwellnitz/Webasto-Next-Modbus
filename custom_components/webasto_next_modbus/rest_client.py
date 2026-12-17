@@ -135,6 +135,11 @@ def _expect_object_list(result: Any, path: str) -> list[dict[str, Any]]:
 
     items = _expect_list(result, path)
     objects = [item for item in items if isinstance(item, dict)]
+    if items and not objects:
+        # Nothing usable at all is a failed fetch, not an empty one: raising
+        # keeps the previous values and retries on the next poll.
+        msg = f"Unexpected response from {path}: no objects in {len(items)} item(s)"
+        raise RestClientError(msg)
     if len(objects) != len(items):
         _LOGGER.debug("Skipped %d malformed item(s) from %s", len(items) - len(objects), path)
     return objects

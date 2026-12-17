@@ -250,6 +250,35 @@ async def test_next_malformed_section_items_are_skipped() -> None:
     assert data.comboard_sw_version == "3.1.27"
 
 
+async def test_next_section_without_any_object_counts_as_failed() -> None:
+    """Only malformed items: keep the previous values and retry next poll."""
+
+    from custom_components.webasto_next_modbus.rest_client import RestData
+
+    client = _next_client()
+
+    async def _get(path: str) -> object:
+        if path == "/sections/system":
+            return [None]
+        return []
+
+    client._get = AsyncMock(side_effect=_get)  # type: ignore[method-assign]
+    client._get_current_errors = AsyncMock(return_value=[])  # type: ignore[method-assign]
+
+    data = await client.get_data(RestData(comboard_sw_version="3.1.27"), include_system=True)
+
+    assert data.comboard_sw_version == "3.1.27"
+    assert client.system_fetched is False
+
+
+async def test_unite_fields_without_any_object_fail_the_poll() -> None:
+    client = _unite_client()
+    client._get = AsyncMock(return_value=[None, "x"])  # type: ignore[method-assign]
+
+    with pytest.raises(RestClientError):
+        await client.get_data()
+
+
 async def test_next_device_info_fields_are_strings() -> None:
     """Values that feed DeviceInfo are coerced to str (registry rejects others)."""
     client = _next_client()
