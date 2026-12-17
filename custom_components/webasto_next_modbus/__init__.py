@@ -190,6 +190,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> b
         port=port,
         unit_id=unit_id,
         registers=get_readable_registers(model),
+        model=model,
     )
 
     update_interval = timedelta(seconds=_clamp(scan_interval, MIN_SCAN_INTERVAL, MAX_SCAN_INTERVAL))
