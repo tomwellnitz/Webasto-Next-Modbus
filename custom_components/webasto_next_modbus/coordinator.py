@@ -64,7 +64,11 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.last_success: datetime | None = None
         self.last_failure: datetime | None = None
         self.last_error: str | None = None
-        self._connection_online = True
+        # None until the first poll: a wallbox that was never reachable has no
+        # connection to lose. Home Assistant creates a new coordinator for
+        # every setup retry, so starting "online" fired connection_lost on
+        # each retry and connection_restored never followed.
+        self._connection_online: bool | None = None
         self._issue_id = connection_issue_id(entry_id)
 
         super().__init__(
@@ -99,14 +103,14 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_placeholders={"error": str(err)},
             ) from err
         else:
-            restored = not self._connection_online
+            restored = self._connection_online is False
+            self._connection_online = True
             self.consecutive_failures = 0
             self.last_success = datetime.now(UTC)
             self.last_error = None
             self._delete_connection_issue()
             self._bridge.notify_reachable()
             if restored:
-                self._connection_online = True
                 async_fire_device_trigger(
                     self.hass,
                     self._device_slug,
