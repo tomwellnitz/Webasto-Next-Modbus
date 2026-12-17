@@ -622,8 +622,10 @@ class ModbusBridge:
             except WebastoModbusError as err:
                 # A timeout or dropped link on an optional block (for example
                 # a firmware that does not answer the Unite phase register)
-                # must not fail the whole poll once core data was read. A
-                # real outage makes the next core block fail anyway.
+                # must not fail the whole poll once core data was read.
+                # Optional blocks are read after every core block, so an
+                # outage that starts here shows up one poll later, when the
+                # first core block of the next poll fails.
                 if self._closed or not read_any or not optional_block:
                     raise
                 optional_timed_out = True
