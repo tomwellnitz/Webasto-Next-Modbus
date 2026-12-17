@@ -76,6 +76,7 @@ The model (`MODEL_NEXT` / `MODEL_UNITE`, chosen in the config flow) changes the 
 - **No AI attribution anywhere on GitHub** (commits, PRs, issues, comments, reviews): no `Co-Authored-By` trailers, no session links, no "Generated with" footers. `.claude/settings.json` enforces this for Claude Code.
 - Branch names: `<type>/<short-kebab-description>`, type one of `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`. In cloud sessions, create such a branch before the first push.
 - User-visible changes get a CHANGELOG entry under `[Unreleased]`. Release steps are in `docs/development.md`.
+- To assess an issue or a PR (scope, claims, what the change still needs), follow `.claude/skills/triage/SKILL.md`. Draft replies; post only when the maintainer says so.
 
 ## Testing
 
