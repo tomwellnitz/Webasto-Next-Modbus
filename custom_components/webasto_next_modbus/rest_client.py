@@ -126,6 +126,20 @@ def _expect_list(result: Any, path: str) -> list[Any]:
     return result
 
 
+def _expect_object_list(result: Any, path: str) -> list[dict[str, Any]]:
+    """Return the objects of a JSON list, skipping items that are not objects.
+
+    One malformed item (for example ``null`` while the web server starts) must
+    not fail the whole poll with an unhandled ``AttributeError``.
+    """
+
+    items = _expect_list(result, path)
+    objects = [item for item in items if isinstance(item, dict)]
+    if len(objects) != len(items):
+        _LOGGER.debug("Skipped %d malformed item(s) from %s", len(items) - len(objects), path)
+    return objects
+
+
 def _token_lifetime(token: str) -> timedelta:
     """Return how long a JWT stays valid, from its own ``iat``/``exp`` claims.
 
@@ -625,7 +639,7 @@ class RestClient:
 
     async def _get_section(self, section: str) -> list[dict[str, Any]]:
         """Get configuration fields for a section."""
-        return _expect_list(await self._get(f"/sections/{section}"), f"/sections/{section}")
+        return _expect_object_list(await self._get(f"/sections/{section}"), f"/sections/{section}")
 
     async def _get_current_errors(self) -> list[str]:
         """Get list of current active errors."""
@@ -642,7 +656,9 @@ class RestClient:
 
     async def _get_configuration_fields(self) -> list[dict[str, Any]]:
         """Get the Unite's flat list of configuration fields."""
-        return _expect_list(await self._get("/configuration-fields/"), "/configuration-fields/")
+        return _expect_object_list(
+            await self._get("/configuration-fields/"), "/configuration-fields/"
+        )
 
     async def _update_config(self, updates: list[dict[str, Any]]) -> None:
         """Update configuration fields."""

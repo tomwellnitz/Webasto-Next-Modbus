@@ -60,6 +60,19 @@ async def test_unite_free_charging_true_parses() -> None:
     assert data.free_charging_enabled is True
 
 
+async def test_unite_malformed_field_items_are_skipped() -> None:
+    """A null or string item must not fail the whole poll."""
+
+    client = _unite_client()
+    client._get = AsyncMock(  # type: ignore[method-assign]
+        return_value=[None, "x", {"fieldKey": "ocppConfigurations.freeModeActive", "value": "TRUE"}]
+    )
+
+    data = await client.get_data()
+
+    assert data.free_charging_enabled is True
+
+
 async def test_unite_unknown_led_level_is_dropped() -> None:
     client = _unite_client()
     client._get = AsyncMock(  # type: ignore[method-assign]
@@ -217,6 +230,24 @@ async def test_next_get_data_uses_sections() -> None:
 
     # Next reads the per-section endpoints, not the Unite's flat one.
     assert client._get_section.await_count == 2
+
+
+async def test_next_malformed_section_items_are_skipped() -> None:
+    """A null or string item in a section must not fail the whole poll."""
+
+    client = _next_client()
+
+    async def _get(path: str) -> object:
+        if path == "/sections/system":
+            return [None, "x", {"fieldKey": "comboard-sw-version", "value": "3.1.27"}]
+        return []
+
+    client._get = AsyncMock(side_effect=_get)  # type: ignore[method-assign]
+    client._get_current_errors = AsyncMock(return_value=[])  # type: ignore[method-assign]
+
+    data = await client.get_data()
+
+    assert data.comboard_sw_version == "3.1.27"
 
 
 async def test_next_device_info_fields_are_strings() -> None:

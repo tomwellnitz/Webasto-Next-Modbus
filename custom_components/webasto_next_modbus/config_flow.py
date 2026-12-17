@@ -318,8 +318,12 @@ class WebastoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 new_options[CONF_REST_USERNAME] = username
                 new_options[CONF_REST_PASSWORD] = password
                 # The update listener performs the single reload (see the note
-                # in async_step_reconfigure).
-                self.hass.config_entries.async_update_entry(entry, options=new_options)
+                # in async_step_reconfigure). With unchanged credentials (for
+                # example after a temporary account lock) the listener does not
+                # fire, but REST polling stopped on the rejected login, so
+                # reload explicitly.
+                if not self.hass.config_entries.async_update_entry(entry, options=new_options):
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
                 return self.async_abort(reason="reauth_successful")
 
         data_schema = vol.Schema(
@@ -482,13 +486,16 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
 
                 # Apply data, title and options in one update so the update
                 # listener reloads the entry once. Finishing the flow with the
-                # same options afterwards is then a no-op.
-                self.hass.config_entries.async_update_entry(
+                # same options afterwards is then a no-op. Saving unchanged
+                # options fires no listener, so reload explicitly: it is the
+                # way to resume REST polling after a rejected login.
+                if not self.hass.config_entries.async_update_entry(
                     config_entry,
                     data=updated_data,
                     title=title,
                     options=options_data,
-                )
+                ):
+                    self.hass.config_entries.async_schedule_reload(config_entry.entry_id)
                 return self.async_create_entry(title="", data=options_data)
 
         data_schema = vol.Schema(
