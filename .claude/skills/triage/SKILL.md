@@ -91,7 +91,7 @@ git worktree add "$TMPDIR/triage-N" triage-N
 git worktree remove --force "$TMPDIR/triage-N" && git branch -D triage-N
 ```
 
-For correctness bugs in the code itself, also run `/code-review` on the PR and fold its findings into the report. This skill does not replace it: it decides whether the change should exist and is complete; `/code-review` decides whether the code is right.
+For correctness bugs in the code itself, also run `/code-review` on the PR and fold its findings into the report. Always pass the level: `medium <N>` by default, `high <N>` when the change writes charging current, phases, fail-safe values or session commands, or migrates config entries or unique IDs. Never `max` or `ultra` unless the maintainer asks; they are costly. This skill does not replace it: it decides whether the change should exist and is complete; `/code-review` decides whether the code is right.
 
 ## 6. Report
 
