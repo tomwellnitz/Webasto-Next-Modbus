@@ -560,6 +560,34 @@ async def test_free_charging_switch_shows_real_state_when_write_is_not_applied()
     assert switch._pending_state is None
 
 
+async def test_optimistic_timeout_counts_from_the_end_of_a_slow_write() -> None:
+    """A write that takes longer than the timeout must not drop the value at once."""
+
+    from custom_components.webasto_next_modbus import entity as entity_module
+    from custom_components.webasto_next_modbus.switch import WebastoFreeChargingSwitch
+
+    clock = [1000.0]
+
+    async def _slow_write(_enabled: bool) -> None:
+        clock[0] += entity_module.PENDING_STATE_TIMEOUT + 30
+
+    rest = _DummyRestCoordinator(MagicMock(free_charging_enabled=True))
+    rest.client.set_free_charging = AsyncMock(side_effect=_slow_write)
+
+    switch = WebastoFreeChargingSwitch(rest, "192.0.2.53", DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+    switch.hass = MagicMock()
+    switch.async_write_ha_state = MagicMock()
+
+    with patch.object(entity_module.time, "monotonic", side_effect=lambda: clock[0]):
+        await switch.async_turn_off()
+        switch._handle_coordinator_update()  # first refresh still reads the old value
+        assert switch.is_on is False
+
+        clock[0] += entity_module.PENDING_STATE_TIMEOUT + 1
+        switch._handle_coordinator_update()
+        assert switch.is_on is True
+
+
 def _at(offset: float):
     """Patch the clock that the optimistic-state timeout reads."""
 

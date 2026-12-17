@@ -136,6 +136,9 @@ class WebastoPhaseSwitch(WebastoRegisterEntity, SwitchEntity):
             if self.hass is not None:
                 self.async_write_ha_state()
             raise
+        # The write itself can be slow: count the timeout from now,
+        # so the refresh below can't drop a value it read stale.
+        self._pending_since = pending_started()
         await self.coordinator.async_request_refresh()
 
 
@@ -206,6 +209,10 @@ class WebastoFreeChargingSwitch(WebastoRestEntity, SwitchEntity):
                 translation_key="set_free_charging_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
+
+        # The write itself can be slow: count the timeout from now,
+        # so the refresh below can't drop a value it read stale.
+        self._pending_since = pending_started()
 
         # Re-fetch the REST data now (regular polling is throttled) so the UI
         # shows the state the wallbox actually has.

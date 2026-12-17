@@ -115,6 +115,10 @@ class WebastoLedDimming(WebastoRestEntity, SelectEntity):
                 translation_placeholders={"error": str(err)},
             ) from err
 
+        # The write itself can be slow: count the timeout from now,
+        # so the refresh below can't drop a value it read stale.
+        self._pending_since = pending_started()
+
         # Re-fetch the REST data now (regular polling is throttled) so the UI
         # shows the level the wallbox actually has.
         await self.coordinator.async_refresh_after_write()
