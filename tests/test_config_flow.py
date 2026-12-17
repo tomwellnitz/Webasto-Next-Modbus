@@ -18,6 +18,7 @@ from custom_components.webasto_next_modbus.config_flow import (
     WebastoOptionsFlow,
 )
 from custom_components.webasto_next_modbus.const import (
+    CONF_CHARGING_CONTROL,
     CONF_MODEL,
     CONF_REST_ENABLED,
     CONF_REST_PASSWORD,
@@ -360,8 +361,36 @@ async def test_options_flow_updates_interval() -> None:
         CONF_VARIANT: VARIANT_22_KW,
         CONF_MODEL: DEFAULT_MODEL,
         CONF_REST_ENABLED: False,
+        CONF_CHARGING_CONTROL: False,
     }
     hass.config_entries.async_update_entry.assert_called_once()
+
+
+@pytest.mark.parametrize(("model", "stored"), [(MODEL_UNITE, True), (DEFAULT_MODEL, False)])
+async def test_options_flow_charging_control_is_unite_only(model: str, stored: bool) -> None:
+    """The charging control option is stored only for the Unite."""
+
+    entry = MockConfigEntry(
+        domain="webasto_next_modbus",
+        data={CONF_HOST: "192.0.2.3", CONF_PORT: DEFAULT_PORT, CONF_UNIT_ID: DEFAULT_UNIT_ID},
+        unique_id="192.0.2.3-255",
+    )
+    options_flow = WebastoOptionsFlow()
+    options_flow.hass = MagicMock()
+    with patch.object(
+        WebastoOptionsFlow, "config_entry", new_callable=PropertyMock, return_value=entry
+    ):
+        result = await options_flow.async_step_init(
+            {
+                CONF_SCAN_INTERVAL: 10,
+                CONF_VARIANT: VARIANT_22_KW,
+                CONF_MODEL: model,
+                CONF_CHARGING_CONTROL: True,
+            }
+        )
+
+    assert result.get("type") == FlowResultType.CREATE_ENTRY
+    assert result.get("data", {})[CONF_CHARGING_CONTROL] is stored
 
 
 async def test_options_flow_unchanged_reloads() -> None:

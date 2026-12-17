@@ -26,6 +26,7 @@ from pytest_homeassistant.typing import ClientSessionGenerator
 from syrupy.assertion import SnapshotAssertion
 
 from custom_components.webasto_next_modbus.const import (
+    CONF_CHARGING_CONTROL,
     CONF_MODEL,
     CONF_REST_ENABLED,
     CONF_REST_PASSWORD,
@@ -53,6 +54,8 @@ def _options(model: str) -> dict[str, Any]:
         CONF_REST_ENABLED: True,
         CONF_REST_USERNAME: "admin",
         CONF_REST_PASSWORD: "secret",
+        # Records the Unite switch; ignored for the Next.
+        CONF_CHARGING_CONTROL: True,
     }
 
 

@@ -136,6 +136,12 @@
       }
     },
     "switch": {
+      "charging_enabled": {
+        "default": "mdi:ev-station",
+        "state": {
+          "off": "mdi:pause-circle-outline"
+        }
+      },
       "free_charging": {
         "default": "mdi:car-electric"
       },

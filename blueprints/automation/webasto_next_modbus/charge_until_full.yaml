@@ -5,6 +5,10 @@ blueprint:
     Automatically stops the charging session when the power drops below a
     threshold for a set duration, indicating the battery is full.
     Inspired by the work of @cdrfun.
+
+
+    On the Unite, turn on the Charging control option of the integration
+    (Configure) and keep free charging on.
   domain: automation
   # device_attr(..., 'config_entry_id') needs 2026.8; 2026.9 is the
   # integration's minimum.
