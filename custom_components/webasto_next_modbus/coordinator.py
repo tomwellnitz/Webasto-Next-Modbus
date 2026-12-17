@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -38,25 +39,42 @@ def connection_issue_id(entry_id: str) -> str:
     return f"connection_failed_{entry_id}"
 
 
-_FAILURE_COUNTS_KEY = f"{DOMAIN}_failure_counts"
+@dataclass
+class ConnectionMemory:
+    """What an entry knows about its connection, across setup retries and reloads.
 
-
-def _failure_counts(hass: HomeAssistant) -> dict[str, int]:
-    """Failed polls in a row per entry, kept outside the coordinator.
-
-    Home Assistant creates a new coordinator for every setup retry; a count
-    on the coordinator restarted at 0 each time, so a wallbox that was
-    offline at startup never reached FAILURE_ISSUE_THRESHOLD.
+    ``failures`` counts failed polls in a row (for the repair issue).
+    ``online`` is the last known connection state: None until the first poll
+    of a wallbox that was never reached, then True or False (for the
+    connection_lost / connection_restored triggers).
     """
 
-    counts: dict[str, int] = hass.data.setdefault(_FAILURE_COUNTS_KEY, {})
-    return counts
+    failures: int = 0
+    online: bool | None = None
 
 
-def clear_failure_count(hass: HomeAssistant, entry_id: str) -> None:
-    """Forget an entry's failure count (on unload and removal)."""
+# Kept in hass.data, not on entry.runtime_data, because it must outlive a
+# failed setup: Home Assistant creates a new coordinator for every setup retry
+# and reload, runtime_data is only set once the first poll succeeded, and the
+# entry's async_on_unload callbacks run after every failed setup attempt too.
+# It holds plain values, no runtime objects. Cleared on removal and when the
+# entry is disabled (forget_connection).
+_CONNECTION_MEMORY_KEY = f"{DOMAIN}_connection_memory"
 
-    _failure_counts(hass).pop(entry_id, None)
+
+def connection_memory(hass: HomeAssistant, entry_id: str) -> ConnectionMemory:
+    """Return the connection memory of an entry, creating it on first use."""
+
+    memories: dict[str, ConnectionMemory] = hass.data.setdefault(_CONNECTION_MEMORY_KEY, {})
+    return memories.setdefault(entry_id, ConnectionMemory())
+
+
+def forget_connection(hass: HomeAssistant, entry_id: str) -> None:
+    """Drop an entry's connection memory and its repair issue."""
+
+    memories: dict[str, ConnectionMemory] = hass.data.get(_CONNECTION_MEMORY_KEY, {})
+    memories.pop(entry_id, None)
+    ir.async_delete_issue(hass, DOMAIN, connection_issue_id(entry_id))
 
 
 class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -81,15 +99,14 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.device_model_name = device_model_name
         self._model = model
         self.entry_id = entry_id
-        self.consecutive_failures = _failure_counts(hass).get(entry_id, 0)
+        # Failure count and connection state survive setup retries and
+        # reloads, so the repair issue still appears for a wallbox that is
+        # offline at startup, and a connection_lost before a reload is still
+        # followed by connection_restored.
+        self._memory = connection_memory(hass, entry_id)
         self.last_success: datetime | None = None
         self.last_failure: datetime | None = None
         self.last_error: str | None = None
-        # None until the first poll: a wallbox that was never reachable has no
-        # connection to lose. Home Assistant creates a new coordinator for
-        # every setup retry, so starting "online" fired connection_lost on
-        # each retry and connection_restored never followed.
-        self._connection_online: bool | None = None
         self._issue_id = connection_issue_id(entry_id)
 
         super().__init__(
@@ -100,17 +117,27 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=update_interval,
         )
 
+    @property
+    def consecutive_failures(self) -> int:
+        """Failed polls in a row, counted across setup retries and reloads."""
+
+        return self._memory.failures
+
+    @consecutive_failures.setter
+    def consecutive_failures(self, value: int) -> None:
+        self._memory.failures = value
+
     async def _async_update_data(self) -> dict[str, Any]:
         previous_data: dict[str, Any] | None = self.data if isinstance(self.data, dict) else None
         try:
             data = await self._bridge.async_read_data()
         except WebastoModbusError as err:
             self.consecutive_failures += 1
-            _failure_counts(self.hass)[self.entry_id] = self.consecutive_failures
             self.last_failure = datetime.now(UTC)
             self.last_error = str(err)
-            if self._connection_online:
-                self._connection_online = False
+            # A wallbox that was never reached (None) has no connection to lose.
+            if self._memory.online:
+                self._memory.online = False
                 async_fire_device_trigger(
                     self.hass,
                     self._device_slug,
@@ -125,10 +152,9 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_placeholders={"error": str(err)},
             ) from err
         else:
-            restored = self._connection_online is False
-            self._connection_online = True
+            restored = self._memory.online is False
+            self._memory.online = True
             self.consecutive_failures = 0
-            clear_failure_count(self.hass, self.entry_id)
             self.last_success = datetime.now(UTC)
             self.last_error = None
             self._delete_connection_issue()

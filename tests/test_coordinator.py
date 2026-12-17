@@ -41,8 +41,10 @@ def _make_hass() -> MagicMock:
     return hass
 
 
-def _build_coordinator(bridge: ModbusBridge, entry: MockConfigEntry) -> WebastoDataCoordinator:
-    hass = _make_hass()
+def _build_coordinator(
+    bridge: ModbusBridge, entry: MockConfigEntry, hass: MagicMock | None = None
+) -> WebastoDataCoordinator:
+    hass = hass or _make_hass()
     with patch("homeassistant.helpers.update_coordinator.Debouncer") as debouncer_cls:
         debouncer = MagicMock()
         debouncer.async_shutdown = MagicMock()
@@ -294,3 +296,35 @@ async def test_never_reached_wallbox_fires_no_connection_triggers() -> None:
     fired = {call.args[2] for call in fire.call_args_list}
     assert TRIGGER_CONNECTION_LOST not in fired
     assert TRIGGER_CONNECTION_RESTORED not in fired
+
+
+async def test_connection_restored_after_a_reload() -> None:
+    """A reload while offline still ends with connection_restored.
+
+    The reload creates a new coordinator; it must know that the connection
+    was lost, or automations waiting for connection_restored would hang.
+    """
+
+    hass = _make_hass()
+    entry = MockConfigEntry(domain="webasto_next_modbus", entry_id="1234")
+    before = AsyncMock(spec=ModbusBridge)
+    before.async_read_data = AsyncMock(side_effect=[{"charging_state": 0}, WebastoModbusError("x")])
+    after = AsyncMock(spec=ModbusBridge)
+    after.async_read_data = AsyncMock(side_effect=[WebastoModbusError("x"), {"charging_state": 0}])
+
+    with patch(
+        "custom_components.webasto_next_modbus.coordinator.async_fire_device_trigger"
+    ) as fire:
+        first = _build_coordinator(before, entry, hass)
+        await first._async_update_data()
+        with pytest.raises(UpdateFailed):
+            await first._async_update_data()
+        # Reload: a new coordinator, the wallbox is still offline.
+        second = _build_coordinator(after, entry, hass)
+        with pytest.raises(UpdateFailed):
+            await second._async_update_data()
+        await second._async_update_data()
+
+    fired = [call.args[2] for call in fire.call_args_list]
+    assert fired == [TRIGGER_CONNECTION_LOST, TRIGGER_CONNECTION_RESTORED]
+    assert second.consecutive_failures == 0

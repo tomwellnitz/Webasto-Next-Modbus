@@ -7,7 +7,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
@@ -132,7 +132,30 @@ async def test_connection_issue_appears_while_setup_is_retrying(
     await hass.config_entries.async_remove(config_entry.entry_id)
     await hass.async_block_till_done()
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
-    assert config_entry.entry_id not in hass.data.get(f"{DOMAIN}_failure_counts", {})
+    assert config_entry.entry_id not in hass.data.get(f"{DOMAIN}_connection_memory", {})
+
+
+async def test_disabling_an_entry_in_setup_retry_forgets_the_connection(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Disabling skips async_unload_entry in setup retry: the issue must still go."""
+
+    config_entry.add_to_hass(hass)
+    issue_id = f"connection_failed_{config_entry.entry_id}"
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    for _ in range(FAILURE_ISSUE_THRESHOLD - 1):
+        await hass.config_entries.async_reload(config_entry.entry_id)
+        await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+
+    await hass.config_entries.async_set_disabled_by(config_entry.entry_id, ConfigEntryDisabler.USER)
+    await hass.async_block_till_done()
+
+    assert config_entry.state is ConfigEntryState.NOT_LOADED
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    assert config_entry.entry_id not in hass.data.get(f"{DOMAIN}_connection_memory", {})
 
 
 async def test_migrate_minor_version_1(hass: HomeAssistant, wallbox: VirtualWallboxState) -> None:
