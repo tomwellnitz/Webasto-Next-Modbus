@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Settings no longer show a value the wallbox did not apply.** After a change, the free charging switch, the phase switch, LED brightness, the randomised start delay and the LED dimming level show the requested value until the wallbox reports it. When the wallbox accepted the change but did not apply it, they showed the requested value until Home Assistant restarted. They now show the real value again after 90 seconds.
+
 ## [2.1.0] - 2026-12-17 - Separate REST API host, for evcc's Modbus proxy
 
 ### Added
