@@ -44,6 +44,7 @@ from .const import (
     MIN_CHARGING_CURRENT,
     MIN_SCAN_INTERVAL,
     MODEL_NEXT,
+    MODEL_UNITE,
     SERVICE_RESTART_WALLBOX,
     SERVICE_SEND_KEEPALIVE,
     SERVICE_SET_CURRENT,
@@ -559,6 +560,11 @@ async def _async_service_set_led_brightness(call: ServiceCall) -> None:
 
     runtime = _resolve_runtime(call.hass, call)
     rest = _require_rest(runtime)
+    if runtime.model == MODEL_UNITE:
+        # The Unite has no 0-100 brightness, only the LED dimming level select.
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="led_brightness_unsupported"
+        )
     try:
         await rest.client.set_led_brightness(int(call.data["brightness"]))
     except RestClientError as err:

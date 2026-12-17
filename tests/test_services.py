@@ -18,11 +18,14 @@ from custom_components.webasto_next_modbus import (
     _async_service_send_keepalive,
     _async_service_set_current,
     _async_service_set_failsafe,
+    _async_service_set_led_brightness,
     _async_service_start_session,
     _async_service_stop_session,
     _resolve_runtime,
 )
 from custom_components.webasto_next_modbus.const import (
+    MODEL_NEXT,
+    MODEL_UNITE,
     SESSION_COMMAND_START_VALUE,
     SESSION_COMMAND_STOP_VALUE,
     SIGNAL_REGISTER_WRITTEN,
@@ -329,3 +332,42 @@ async def test_service_write_errors_surface_as_homeassistant_error(dispatcher_st
     with pytest.raises(HomeAssistantError):
         await _async_service_set_current(call)
     dispatcher_stub.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_service_set_led_brightness_is_not_supported_on_unite() -> None:
+    """The Unite has no brightness: a validation error, and nothing is sent."""
+
+    runtime = _make_runtime()
+    runtime.model = MODEL_UNITE
+    rest = SimpleNamespace(
+        client=SimpleNamespace(set_led_brightness=AsyncMock()),
+        async_refresh_after_write=AsyncMock(),
+    )
+    runtime.rest_coordinator = rest  # type: ignore[assignment]
+    call = _make_call({"brightness": 50}, hass=_make_hass({"entry": runtime}))
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _async_service_set_led_brightness(call)
+
+    assert err.value.translation_key == "led_brightness_unsupported"
+    rest.client.set_led_brightness.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_service_set_led_brightness_writes_on_next() -> None:
+    """The Next still gets the brightness, followed by a REST refresh."""
+
+    runtime = _make_runtime()
+    runtime.model = MODEL_NEXT
+    rest = SimpleNamespace(
+        client=SimpleNamespace(set_led_brightness=AsyncMock()),
+        async_refresh_after_write=AsyncMock(),
+    )
+    runtime.rest_coordinator = rest  # type: ignore[assignment]
+    call = _make_call({"brightness": 50}, hass=_make_hass({"entry": runtime}))
+
+    await _async_service_set_led_brightness(call)
+
+    rest.client.set_led_brightness.assert_awaited_once_with(50)
+    rest.async_refresh_after_write.assert_awaited_once()
