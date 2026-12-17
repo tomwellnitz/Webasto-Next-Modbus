@@ -26,7 +26,7 @@ Questions and ideas are welcome in the [discussions](https://github.com/tomwelln
 
 ## Known limitations
 
-- **One Modbus client at a time.** See above: a client outside Home Assistant blocks the integration.
+- **One Modbus client at a time.** See above: a client outside Home Assistant blocks the integration. To use evcc at the same time, let evcc share its connection through its Modbus proxy (`modbusproxy` in `evcc.yaml`). In Home Assistant, set the Modbus host and port to the evcc host and the proxy port. Then enable the REST API features under ⋮ → **Configure** and set **REST API host** to the IP address of the wallbox, because the web interface is not available through the proxy.
 - **No auto-discovery.** The wallboxes do not announce themselves on the network, so you enter the IP address yourself.
 - **One wallbox per entry.** Add the integration once for each wallbox.
 - **Unite phase switching depends on the firmware.** The register behind the three-phase switch is not in the vendor's Modbus documentation. It is confirmed on firmware 3.187 ([#37](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/37)) and untested on others.

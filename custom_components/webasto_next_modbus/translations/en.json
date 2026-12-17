@@ -72,6 +72,7 @@
       "invalid_interval": "Interval is outside the supported range.",
       "rest_password_required": "REST API is enabled but no password is stored.",
       "rest_cannot_connect": "Could not connect to REST API. Check credentials and network.",
+      "invalid_rest_host": "Enter a hostname or IP address only, without https://, a port or a path.",
       "rest_connection_failed": "Could not connect to REST API. Check credentials and network.",
       "invalid_auth": "The username or password was rejected by the wallbox."
     }

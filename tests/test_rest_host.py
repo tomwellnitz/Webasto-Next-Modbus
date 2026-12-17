@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
@@ -59,7 +60,7 @@ def test_rest_client_uses_the_rest_host() -> None:
     assert client._base_url == f"https://{WEB_HOST}/api"
 
 
-async def _run_options_flow(user_input: dict[str, object]) -> tuple[dict, AsyncMock]:
+async def _submit_options(user_input: dict[str, object]) -> tuple[Any, AsyncMock]:
     entry = MockConfigEntry(
         domain="webasto_next_modbus",
         data=DATA,
@@ -83,6 +84,11 @@ async def _run_options_flow(user_input: dict[str, object]) -> tuple[dict, AsyncM
                 **user_input,
             }
         )
+    return result, validate
+
+
+async def _run_options_flow(user_input: dict[str, object]) -> tuple[dict, AsyncMock]:
+    result, validate = await _submit_options(user_input)
     assert result.get("type") == FlowResultType.CREATE_ENTRY
     return dict(result["data"]), validate
 
@@ -101,6 +107,43 @@ async def test_options_flow_stores_and_validates_the_rest_host(
 
     assert data.get(CONF_REST_HOST) == stored
     assert validate.await_args.args[1] == validated
+
+
+@pytest.mark.parametrize(
+    "entered",
+    [
+        "https://192.0.2.50",
+        "wallbox:8443",
+        "192.0.2.50:443",
+        "wallbox/api",
+        "wall box",
+        "[2001:db8::1]",
+    ],
+)
+async def test_options_flow_rejects_a_rest_host_with_scheme_port_or_path(entered: str) -> None:
+    result, validate = await _submit_options({CONF_REST_HOST: entered})
+
+    assert result.get("type") == FlowResultType.FORM
+    assert result.get("errors") == {CONF_REST_HOST: "invalid_rest_host"}
+    validate.assert_not_awaited()
+
+
+@pytest.mark.parametrize("entered", ["wallbox", "wallbox.local", "2001:db8::1", "192.0.2.50"])
+async def test_options_flow_accepts_a_hostname_or_ip_address(entered: str) -> None:
+    data, validate = await _run_options_flow({CONF_REST_HOST: entered})
+
+    assert data.get(CONF_REST_HOST) == entered
+    assert validate.await_args.args[1] == entered
+
+
+async def test_options_flow_ignores_an_invalid_rest_host_when_rest_is_off() -> None:
+    result, validate = await _submit_options(
+        {CONF_REST_ENABLED: False, CONF_REST_HOST: "https://192.0.2.50"}
+    )
+
+    assert result.get("type") == FlowResultType.CREATE_ENTRY
+    assert CONF_REST_HOST not in result["data"]
+    validate.assert_not_awaited()
 
 
 async def test_reauth_uses_the_rest_host() -> None:

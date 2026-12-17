@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ipaddress
 import logging
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -44,6 +46,21 @@ from .hub import ModbusBridge, WebastoModbusError
 from .rest_client import AuthenticationError, RestClient, RestClientError
 
 _LOGGER = logging.getLogger(__name__)
+
+# One or more DNS labels: letters, digits and hyphens, no hyphen at either end.
+_HOSTNAME_RE = re.compile(
+    r"(?=.{1,253}\.?\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\.?"
+)
+
+
+def _is_valid_rest_host(value: str) -> bool:
+    """Return True for a bare hostname or IP address (no scheme, port or path)."""
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return _HOSTNAME_RE.fullmatch(value) is not None
+    return True
 
 
 class WebastoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -411,6 +428,10 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
 
             if interval < MIN_SCAN_INTERVAL or interval > MAX_SCAN_INTERVAL:
                 errors["base"] = "invalid_interval"
+            elif (
+                rest_enabled and rest_host_override and not _is_valid_rest_host(rest_host_override)
+            ):
+                errors[CONF_REST_HOST] = "invalid_rest_host"
             elif rest_enabled and not rest_password:
                 # Check if password was previously set (we don't show it)
                 existing_password = config_entry.options.get(
@@ -489,7 +510,9 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
                 vol.Optional(CONF_REST_ENABLED, default=current_rest_enabled): bool,
                 vol.Optional(
                     CONF_REST_HOST, description={"suggested_value": current_rest_host}
-                ): vol.All(str, vol.Length(max=255)),
+                ): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+                ),
                 vol.Optional(
                     CONF_REST_USERNAME, default=current_rest_username
                 ): selector.TextSelector(
