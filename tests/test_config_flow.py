@@ -364,6 +364,31 @@ async def test_options_flow_updates_interval() -> None:
     hass.config_entries.async_update_entry.assert_called_once()
 
 
+async def test_options_flow_unchanged_reloads() -> None:
+    """Saving unchanged options reloads the entry (and so resumes REST polling)."""
+
+    entry = MockConfigEntry(
+        domain="webasto_next_modbus",
+        data={CONF_HOST: "192.0.2.3", CONF_PORT: DEFAULT_PORT, CONF_UNIT_ID: DEFAULT_UNIT_ID},
+        options={CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL, CONF_VARIANT: DEFAULT_VARIANT},
+        unique_id="192.0.2.3-255",
+    )
+
+    options_flow = WebastoOptionsFlow()
+    hass = MagicMock()
+    hass.config_entries.async_update_entry = MagicMock(return_value=False)
+    options_flow.hass = hass
+
+    with patch.object(
+        WebastoOptionsFlow, "config_entry", new_callable=PropertyMock, return_value=entry
+    ):
+        await options_flow.async_step_init(
+            {CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL, CONF_VARIANT: DEFAULT_VARIANT}
+        )
+
+    hass.config_entries.async_schedule_reload.assert_called_once_with(entry.entry_id)
+
+
 async def test_reauth_shows_form() -> None:
     """The reauth step shows the credential form."""
 
@@ -416,6 +441,43 @@ async def test_reauth_updates_credentials() -> None:
     assert kwargs["options"][CONF_REST_ENABLED] is True
     assert result.get("type") == FlowResultType.ABORT
     assert result.get("reason") == "reauth_successful"
+
+
+@pytest.mark.parametrize("changed", [True, False])
+async def test_reauth_reloads_once(changed: bool) -> None:
+    """Unchanged credentials fire no update listener, so the flow reloads itself.
+
+    REST polling stopped on the rejected login (e.g. a temporary account lock)
+    and only a reload starts it again.
+    """
+
+    entry = MockConfigEntry(
+        domain="webasto_next_modbus",
+        data={CONF_HOST: "192.0.2.3", CONF_PORT: DEFAULT_PORT, CONF_UNIT_ID: DEFAULT_UNIT_ID},
+        options={CONF_REST_ENABLED: True, CONF_REST_USERNAME: "admin"},
+        unique_id="192.0.2.3-255",
+    )
+
+    flow = WebastoConfigFlow()
+    flow.hass = MagicMock()
+    flow.hass.config_entries.async_update_entry = MagicMock(return_value=changed)
+
+    with (
+        patch.object(WebastoConfigFlow, "_get_reauth_entry", return_value=entry),
+        patch(
+            "custom_components.webasto_next_modbus.config_flow._async_validate_rest", AsyncMock()
+        ),
+    ):
+        result = await flow.async_step_reauth_confirm(
+            {CONF_REST_USERNAME: "admin", CONF_REST_PASSWORD: "samepass"}
+        )
+
+    assert result.get("reason") == "reauth_successful"
+    reload = flow.hass.config_entries.async_schedule_reload
+    if changed:
+        reload.assert_not_called()  # the update listener reloads
+    else:
+        reload.assert_called_once_with(entry.entry_id)
 
 
 async def test_reauth_invalid_auth() -> None:
