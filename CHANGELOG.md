@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **"Charge until full" and "Charge target" work without a phone.** With the optional notification device left empty, Home Assistant rejected the whole automation (`value should be a string ... device_id`). They now call the phone's notify action only when a phone is selected ([#186](https://github.com/tomwellnitz/Webasto-Next-Modbus/pull/186), thanks to [@beschoenen](https://github.com/beschoenen)).
+- Blueprints "Event notifications" and "Solar surplus optimizer" now state the minimum Home Assistant version, like the others.
+
 ## [2.2.0] - 2026-12-17 - Unite cable locking, Modbus reliability
 
 ### Added

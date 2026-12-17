@@ -6,6 +6,8 @@ blueprint:
     connectivity, cable or fault event. Pick which events you want to be
     notified about.
   domain: automation
+  homeassistant:
+    min_version: 2026.9.0
   input:
     webasto_device:
       name: Webasto Next / Unite wallbox
