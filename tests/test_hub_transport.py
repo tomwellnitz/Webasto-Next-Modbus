@@ -28,6 +28,7 @@ from custom_components.webasto_next_modbus.hub import (
     LIFE_BIT_DEFAULT_COM_TIMEOUT_UNITE,
     LIFE_BIT_MAX_INTERVAL,
     LIFE_BIT_MIN_INTERVAL,
+    OPTIONAL_BLOCK_FAILURE_LIMIT,
     READ_ATTEMPTS,
     REQUEST_TIMEOUT,
     WRITE_ATTEMPTS,
@@ -274,6 +275,74 @@ async def test_optional_block_pruned_only_when_unsupported(error: Exception, pru
 
 async def test_life_bit_cycle_without_a_polled_timeout_uses_the_default() -> None:
     """Before the first poll reports comTimeout, the model's default applies."""
+
+
+@pytest.mark.parametrize("error", [OSError("connection reset"), ModbusTimeoutError()])
+async def test_optional_block_transport_error_keeps_core_data(error: Exception) -> None:
+    """A timeout on an optional block must not fail the poll after core data was read."""
+
+    async def _optional_times_out(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == OPTIONAL.address:
+            raise error
+        return [1] * count
+
+    bridge = _bridge(ScriptedUnit(_optional_times_out), CORE, OPTIONAL)
+
+    data = await bridge.async_read_data()
+
+    assert data[CORE.key] == 1
+    assert data[OPTIONAL.key] is None
+    # Not pruned: the next poll tries the block again.
+    assert OPTIONAL.address in [request.start_address for request in bridge._read_plan]
+
+
+async def test_optional_block_removed_after_repeated_timeouts(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A block that never answers is dropped after a few polls, with one warning."""
+
+    async def _optional_times_out(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == OPTIONAL.address:
+            raise ModbusTimeoutError()
+        return [1] * count
+
+    unit = ScriptedUnit(_optional_times_out)
+    bridge = _bridge(unit, CORE, OPTIONAL)
+
+    for _ in range(OPTIONAL_BLOCK_FAILURE_LIMIT):
+        data = await bridge.async_read_data()
+        assert data[CORE.key] == 1
+
+    assert OPTIONAL.address not in [request.start_address for request in bridge._read_plan]
+    warnings = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert f"@{OPTIONAL.address}" in warnings[0].getMessage()
+
+    # Later polls no longer ask for the block.
+    unit.requests.clear()
+    await bridge.async_read_data()
+    assert all(address != OPTIONAL.address for _kind, address, _count in unit.requests)
+
+
+async def test_optional_block_failure_count_resets_after_an_answer() -> None:
+    """Only failures in a row count: an answer in between starts again from zero."""
+
+    answers = iter([False, False, True, False, False])
+
+    async def _flaky(_kind: str, address: int, count: int) -> list[int] | None:
+        if address == OPTIONAL.address and not next(answers):
+            raise ModbusTimeoutError()
+        return [1] * count
+
+    bridge = _bridge(ScriptedUnit(_flaky), CORE, OPTIONAL)
+    for _ in range(5):
+        await bridge.async_read_data()
+
+    assert OPTIONAL.address in [request.start_address for request in bridge._read_plan]
+
+
+async def test_life_bit_write_happens_even_if_reads_fail() -> None:
+    """A failed comTimeout read must not gate the keep-alive write."""
 
     unit = ScriptedUnit()
     interval = await _bridge(unit)._async_life_bit_cycle()

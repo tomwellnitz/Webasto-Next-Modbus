@@ -71,6 +71,11 @@ LIFE_BIT_BACKOFF_MAX: Final = LIFE_BIT_MAX_INTERVAL
 # Only these remove an optional block from the read plan; anything else
 # (busy, acknowledge, ...) is transient.
 _UNSUPPORTED_REGISTER_CODES: Final = frozenset({1, 2})
+# An optional block that times out (or drops the link) this many polls in a
+# row is removed from the read plan until the entry reloads. Each timeout
+# costs a request timeout and a reconnect of the shared connection, so a
+# firmware that never answers the block would slow down every poll.
+OPTIONAL_BLOCK_FAILURE_LIMIT: Final = 3
 
 
 class WebastoModbusError(Exception):
@@ -251,6 +256,8 @@ class ModbusBridge:
             tuple(registers) if registers is not None else get_readable_registers()
         )
         self._read_plan: tuple[ReadRequest, ...] = _build_read_plan(self._readable_registers)
+        # Transport failures in a row per optional block (start address).
+        self._optional_block_failures: dict[int, int] = {}
         self._life_bit_task: asyncio.Task[None] | None = None
         # Set by the coordinator after a successful poll; wakes the life-bit
         # loop out of its error backoff.
@@ -575,8 +582,40 @@ class ModbusBridge:
                 for definition in request.registers:
                     data[definition.key] = None
                 continue
+            except WebastoModbusError as err:
+                # A timeout or dropped link on an optional block (for example
+                # a firmware that does not answer the Unite phase register)
+                # must not fail the whole poll once core data was read. A
+                # real outage makes the next core block fail anyway.
+                optional_block = all(reg.optional for reg in request.registers)
+                if self._closed or not read_any or not optional_block:
+                    raise
+                failures = self._optional_block_failures.get(request.start_address, 0) + 1
+                self._optional_block_failures[request.start_address] = failures
+                if failures >= OPTIONAL_BLOCK_FAILURE_LIMIT:
+                    _LOGGER.warning(
+                        "Removing optional register block @%s from read plan until the "
+                        "entry reloads (no answer in %s polls in a row): %s",
+                        request.start_address,
+                        failures,
+                        err,
+                    )
+                    self._read_plan = tuple(r for r in self._read_plan if r is not request)
+                    self._optional_block_failures.pop(request.start_address, None)
+                else:
+                    _LOGGER.debug(
+                        "Optional register block @%s temporarily failed (%s/%s): %s",
+                        request.start_address,
+                        failures,
+                        OPTIONAL_BLOCK_FAILURE_LIMIT,
+                        err,
+                    )
+                for definition in request.registers:
+                    data[definition.key] = None
+                continue
 
             read_any = True
+            self._optional_block_failures.pop(request.start_address, None)
             for definition in request.registers:
                 offset = definition.address - request.start_address
                 slice_end = offset + definition.count
