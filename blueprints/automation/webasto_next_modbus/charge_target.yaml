@@ -5,6 +5,13 @@ blueprint:
     Charges the vehicle for a specific amount of energy (kWh) and then stops.
     Requires an Input Number helper (for the target amount) and an Input Boolean
     helper (to activate the logic). Inspired by the work of @cdrfun.
+
+
+    On the Unite, turn on the Charging control option of the integration
+    (Configure) and keep free charging on. On the Unite, the session stays
+    open after the stop until the car is unplugged, so the session energy
+    does not reset. Unplug the car before the next run, or the target is
+    reached at once.
   domain: automation
   # device_attr(..., 'config_entry_id') needs 2026.8; 2026.9 is the
   # integration's minimum.

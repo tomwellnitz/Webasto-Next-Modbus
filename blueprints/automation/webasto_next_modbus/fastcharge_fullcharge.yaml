@@ -5,6 +5,10 @@ blueprint:
     Starts or stops a charging session on the Webasto Next / Ampure Unite
     wallbox based on two helpers (e.g. input booleans). Inspired by the work
     of @cdrfun.
+
+
+    On the Unite, turn on the Charging control option of the integration
+    (Configure) and keep free charging on.
   domain: automation
   # device_attr(..., 'config_entry_id') needs 2026.8; 2026.9 is the
   # integration's minimum.

@@ -19,6 +19,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from modbus_connection import ModbusTcpParams
 
 from .const import (
+    CONF_CHARGING_CONTROL,
     CONF_MODEL,
     CONF_NAME,
     CONF_REST_ENABLED,
@@ -38,6 +39,7 @@ from .const import (
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
     MODEL_LABELS,
+    MODEL_UNITE,
     VARIANT_LABELS,
     get_readable_registers,
     rest_host,
@@ -418,6 +420,7 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
             config_entry.data.get(CONF_REST_USERNAME, DEFAULT_REST_USERNAME),
         )
         current_rest_host = config_entry.options.get(CONF_REST_HOST, "")
+        current_charging_control = bool(config_entry.options.get(CONF_CHARGING_CONTROL, False))
 
         if user_input is not None:
             interval = int(user_input[CONF_SCAN_INTERVAL])
@@ -476,6 +479,9 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
                     CONF_VARIANT: variant,
                     CONF_MODEL: model,
                     CONF_REST_ENABLED: rest_enabled,
+                    # Unite only; ignored (and not stored) for the Next.
+                    CONF_CHARGING_CONTROL: model == MODEL_UNITE
+                    and bool(user_input.get(CONF_CHARGING_CONTROL, False)),
                 }
                 if rest_enabled:
                     options_data[CONF_REST_USERNAME] = rest_username
@@ -514,6 +520,7 @@ class WebastoOptionsFlow(config_entries.OptionsFlow):
                     str,
                     vol.Length(max=100),
                 ),
+                vol.Optional(CONF_CHARGING_CONTROL, default=current_charging_control): bool,
                 vol.Optional(CONF_REST_ENABLED, default=current_rest_enabled): bool,
                 vol.Optional(
                     CONF_REST_HOST, description={"suggested_value": current_rest_host}

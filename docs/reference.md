@@ -12,9 +12,18 @@ Everything the integration creates, what each action does and how often data is 
 | Numbers | Charging current limit (0–32 A), fail-safe current (6–32 A), fail-safe timeout (6–120 s) |
 | Buttons | Start charging and stop charging (Next only), send keep-alive |
 | Binary sensors | Connected (stays available while the wallbox is offline, useful in automations), Charging |
-| Switches | Three-phase charging (Unite only, see [limitations](support.md#known-limitations)) |
+| Switches | Charging enabled (Unite only, with the *Charging control* option), three-phase charging (Unite only, see [limitations](support.md#known-limitations)) |
 
 The Unite also reports the number of active phases, the charge point power and the L1/L2/L3 voltages. It has no session RFID tag or smart-vehicle detection.
+
+The Unite has no start/stop command. Turn on the *Charging control* option (Configure on the integration) to get the *Charging enabled* switch, and to let the `start_session` and `stop_session` actions stop and start charging. The option is off by default. Leave it off if other software (for example evcc) controls the charging current. Keep free charging on, so that each plug-in starts a session. See [Unite charging control](unite-charging-control.md) for the tests on firmware 3.187.
+
+- Turn the switch off to stop charging. The integration sets the charging current limit to 0 A and keeps it there. The wallbox can change the limit by itself, for example to 6 A when a car is connected without a session, or to its default current for about 1 s after an OCPP restart. The integration then writes 0 A again at the next poll, so a car can charge for up to one scan interval.
+- While the switch is off, a new charging current limit (from the number entity, the `set_current` action or a blueprint) is kept but not sent. Charging does not start. The integration writes a debug log entry for each kept limit.
+- `stop_session` also stops charging, like a session on the Next: the hold ends when the car is unplugged, and the integration writes the last requested limit back as it is, also 0 A (for example from a solar automation). The switch shows off until then. The hold also ends when the session ended between two polls (a new session end time, or the session energy drops), for example when you unplug and plug in again within one poll or while Home Assistant is offline. With no car connected, `stop_session` does nothing, as on the Next. If you turn the switch off during such a hold, the hold stays after the unplug.
+- Turn the switch on (or call `start_session`) to charge again. When nothing is held, this writes nothing, so a limit set elsewhere stays. The integration writes the last requested limit, or the limit the wallbox had before the stop. If neither is known or it is below 6 A, it writes the maximum current of the variant.
+- The hold and the requested limit are stored. They stay after a restart of Home Assistant, also when the wallbox was offline or the switch entity is disabled. If you turn the *Charging control* option off during a hold, or change the model to the Next, the integration writes the requested limit back and forgets the hold.
+- When Home Assistant stops talking to the wallbox, the wallbox uses the fail-safe current after the fail-safe timeout, also when the switch is off.
 
 Some niche entities start **disabled** and can be enabled on the device page: the EVSE, cable and EV current-limit diagnostics, session start and end time, the RFID tag of the last session and the *Send keep-alive* button. A fault code or state the vendor has not documented shows as *unknown*.
 
@@ -41,8 +50,8 @@ All actions are in the `webasto_next_modbus` domain. With a single wallbox, `con
 | :--- | :--- | :--- |
 | `set_current` | `amps` (0–32) | Sets the charging current. `0` pauses charging; 1–5 A is rejected (the lowest valid current is 6 A); values above the variant's maximum are capped. |
 | `set_failsafe` | `amps` (6–32), `timeout_s` (6–120, optional) | Sets the current the wallbox falls back to when Home Assistant stops talking to it, and after how long. |
-| `start_session` | | Starts a charging session (Next only). |
-| `stop_session` | | Stops the charging session (Next only). |
+| `start_session` | | Starts a charging session. On the Unite, ends the hold, like the *Charging enabled* switch (needs the *Charging control* option). |
+| `stop_session` | | Stops the charging session. On the Unite, holds the current at 0 A until the car is unplugged (needs the *Charging control* option); does nothing with no car connected. |
 | `send_keepalive` | | Sends a keep-alive. Not needed in normal use: the integration does this by itself. |
 | `set_led_brightness` | `brightness` (0–100) | Sets the LED brightness (REST API, Next only). |
 | `set_free_charging` | `enabled` | Turns free charging on or off (REST API). |

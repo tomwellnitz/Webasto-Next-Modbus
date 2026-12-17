@@ -27,6 +27,11 @@ CONF_REST_PASSWORD: Final = "rest_password"
 # Optional host of the web interface (REST API) when it differs from the
 # Modbus host, for example behind a Modbus gateway or on another interface.
 CONF_REST_HOST: Final = "rest_host"
+# Unite only, off by default: the "Charging enabled" switch, which holds the
+# current limit (5004) at 0 A, and start_session/stop_session through it.
+# Off by default because the hold rewrites 5004 after every poll, which
+# conflicts with other software that controls the current (for example evcc).
+CONF_CHARGING_CONTROL: Final = "charging_control"
 DEFAULT_REST_USERNAME: Final = "admin"
 REST_SCAN_INTERVAL: Final = 60  # REST API polling interval (seconds)
 # The Next's `system` section (firmware, MACs, counters, LED brightness) is
