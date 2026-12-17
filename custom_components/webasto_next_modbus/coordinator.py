@@ -10,6 +10,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
@@ -17,6 +18,7 @@ from .const import (
     FAILURE_ISSUE_THRESHOLD,
     MODEL,
     MODEL_NEXT,
+    SIGNAL_REGISTER_WRITTEN,
 )
 from .device_trigger import (
     TRIGGER_CABLE_CONNECTED,
@@ -28,7 +30,7 @@ from .device_trigger import (
     TRIGGER_FAULT_OCCURRED,
     async_fire_device_trigger,
 )
-from .hub import ModbusBridge, WebastoModbusError
+from .hub import CURRENT_LIMIT_KEY, ModbusBridge, SessionSnapshot, WebastoModbusError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -90,8 +92,12 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         config_entry: ConfigEntry | None = None,
         device_model_name: str = MODEL,
         model: str = MODEL_NEXT,
+        charging_fallback_current: int | None = None,
     ) -> None:
         self._bridge = bridge
+        # The limit a resume writes when none was requested (the variant's
+        # maximum); used when a stop_session hold ends after an unplug.
+        self._charging_fallback_current = charging_fallback_current
         self._device_slug = device_slug
         # Stable identity of the wallbox (the config entry ID): device registry
         # identifier, entity unique-ID prefix and device-trigger signal.
@@ -169,8 +175,41 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._emit_charging_triggers(previous_data, data)
             self._emit_cable_triggers(previous_data, data)
             self._emit_fault_trigger(previous_data, data)
+            await self._async_update_charging_hold(data)
 
             return data
+
+    async def _async_update_charging_hold(self, data: dict[str, Any]) -> None:
+        """End a stop_session hold after an unplug, else keep a paused Unite at 0 A.
+
+        The wallbox can change 5004 by itself, so the hold is written again
+        after each poll.
+        """
+
+        if not self._bridge.charging_paused:
+            return
+        try:
+            current = (
+                await self._bridge.async_release_after_unplug(
+                    session_snapshot(data), self._charging_fallback_current
+                )
+                if self._charging_fallback_current is not None
+                else None
+            )
+            if current is not None:
+                _LOGGER.info("Vehicle unplugged: ending the hold from stop_session (%s A)", current)
+                async_dispatcher_send(
+                    self.hass,
+                    SIGNAL_REGISTER_WRITTEN,
+                    self._device_slug,
+                    CURRENT_LIMIT_KEY,
+                    current,
+                )
+                return
+            await self._bridge.async_reassert_charging_hold()
+        except WebastoModbusError as err:
+            # The next poll tries again; do not fail the data update.
+            _LOGGER.warning("Could not update the charging hold: %s", err)
 
     def _emit_charging_triggers(
         self,
@@ -289,3 +328,28 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _delete_connection_issue(self) -> None:
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id)
+
+
+def _int_value(data: dict[str, Any] | None, key: str) -> int | None:
+    if data is None:
+        return None
+    try:
+        return int(data[key])
+    except KeyError, TypeError, ValueError:
+        return None
+
+
+def session_snapshot(data: dict[str, Any] | None) -> SessionSnapshot:
+    """Return what a poll shows about the car and the session.
+
+    ``cable_state`` 2 (vehicle connected) and 3 (vehicle locked) mean a car
+    is connected. The end time of the last session changes when a session
+    ends, and the session energy drops to 0 (seen on Unite firmware 3.187).
+    """
+
+    cable_state = _int_value(data, "cable_state")
+    return SessionSnapshot(
+        vehicle_connected=None if cable_state is None else cable_state >= 2,
+        session_end_time=_int_value(data, "session_end_time"),
+        session_energy=_int_value(data, "charged_energy_wh"),
+    )

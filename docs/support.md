@@ -30,7 +30,7 @@ Questions and ideas are welcome in the [discussions](https://github.com/tomwelln
 - **No auto-discovery.** The wallboxes do not announce themselves on the network, so you enter the IP address yourself.
 - **One wallbox per entry.** Add the integration once for each wallbox.
 - **Unite phase switching depends on the firmware.** The register behind the three-phase switch is not in the vendor's Modbus documentation. It is confirmed on firmware 3.187 ([#37](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/37)) and untested on others.
-- **Starting and stopping sessions is Next only.** The Unite has no session command over Modbus; pause it with a charging current of `0`.
+- **The Unite has no session command over Modbus.** The start and stop buttons are for the Next only. On the Unite, turn on the *Charging control* option: it adds the *Charging enabled* switch, which holds the charging current at 0 A, and `start_session` and `stop_session` then start and stop charging; a hold from `stop_session` ends when the car is unplugged ([reference](reference.md#over-modbus-always), [test results](unite-charging-control.md)).
 - **Features differ by firmware.** Values a firmware does not provide are detected and their entities stay unavailable, instead of causing errors.
 - **Self-signed certificate.** The wallbox web interface uses one, so the integration does not verify it for this local connection. The login is stored in the Home Assistant configuration and removed from diagnostics.
 - **No firmware downgrades.** According to users, Webasto does not allow going back to an older firmware once updated ([#37](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/37)).

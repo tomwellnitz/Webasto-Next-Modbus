@@ -265,6 +265,9 @@
       }
     },
     "switch": {
+      "charging_enabled": {
+        "name": "Laden aktiviert"
+      },
       "free_charging": {
         "name": "Freies Laden"
       },
@@ -301,12 +304,14 @@
           "rest_enabled": "REST API aktivieren",
           "rest_host": "REST-API-Host (optional)",
           "rest_username": "REST API Benutzername",
-          "rest_password": "REST API Passwort"
+          "rest_password": "REST API Passwort",
+          "charging_control": "Ladesteuerung (nur Unite)"
         },
         "data_description": {
           "rest_enabled": "Optionale REST API für LED-Helligkeit, Firmware-Info und Diagnose aktivieren.",
           "rest_host": "Leer lassen, um den Modbus-Host zu verwenden. Nur setzen, wenn die Weboberfläche eine andere Adresse hat, zum Beispiel wenn Modbus über ein Gateway läuft. Nur Hostname oder IP-Adresse eingeben, ohne https:// und ohne Port.",
-          "rest_password": "Passwort für die Wallbox-Weboberfläche (Benutzer 'admin')."
+          "rest_password": "Passwort für die Wallbox-Weboberfläche (Benutzer 'admin').",
+          "charging_control": "Fügt den Schalter Laden aktiviert hinzu und lässt start_session/stop_session das Laden stoppen und starten. Solange das Laden gestoppt ist, hält die Integration das Stromlimit auf 0 A und schreibt es nach jeder Abfrage erneut. Lass kostenloses Laden eingeschaltet, damit jedes Einstecken eine Sitzung startet. Lass diese Option aus, wenn andere Software (zum Beispiel evcc) den Strom steuert."
         }
       }
     },
@@ -382,6 +387,9 @@
     },
     "set_lockable_cable_failed": {
       "message": "Kabelverriegelung konnte nicht geändert werden: {error}"
+    },
+    "charging_control_disabled": {
+      "message": "Das Starten und Stoppen des Ladens an der Unite benötigt die Option Ladesteuerung. Schalte sie unter Konfigurieren ein."
     }
   },
   "device_automation": {
@@ -447,7 +455,7 @@
     },
     "start_session": {
       "name": "Ladesitzung starten",
-      "description": "Startet eine Ladesitzung (nur Webasto Next).",
+      "description": "Startet eine Ladesitzung. An der Unite schaltet es den Schalter Laden aktiviert ein (benötigt die Option Ladesteuerung).",
       "fields": {
         "config_entry_id": {
           "name": "Wallbox",
@@ -457,7 +465,7 @@
     },
     "stop_session": {
       "name": "Ladesitzung beenden",
-      "description": "Bricht die laufende Ladesitzung ab (nur Webasto Next).",
+      "description": "Bricht die laufende Ladesitzung ab. An der Unite schaltet es den Schalter Laden aktiviert aus (benötigt die Option Ladesteuerung).",
       "fields": {
         "config_entry_id": {
           "name": "Wallbox",

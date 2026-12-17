@@ -30,10 +30,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from modbus_connection import ModbusTcpParams
 
 from .const import (
+    CONF_CHARGING_CONTROL,
     CONF_MODEL,
     CONF_NAME,
     CONF_SCAN_INTERVAL,
@@ -49,6 +51,7 @@ from .const import (
     MIN_CHARGING_CURRENT,
     MIN_SCAN_INTERVAL,
     MODEL_NEXT,
+    MODEL_UNITE,
     SERVICE_RESTART_WALLBOX,
     SERVICE_SEND_KEEPALIVE,
     SERVICE_SET_CURRENT,
@@ -67,9 +70,14 @@ from .const import (
     legacy_device_slug,
     normalize_model,
 )
-from .coordinator import WebastoDataCoordinator, connection_issue_id, forget_connection
+from .coordinator import (
+    WebastoDataCoordinator,
+    connection_issue_id,
+    forget_connection,
+    session_snapshot,
+)
 from .device_trigger import TRIGGER_KEEPALIVE_SENT, async_fire_device_trigger
-from .hub import ModbusBridge, WebastoModbusError
+from .hub import CURRENT_LIMIT_KEY, ChargingHold, ModbusBridge, WebastoModbusError
 from .rest_client import RestClientError
 from .rest_coordinator import WebastoRestCoordinator, build_rest_client
 
@@ -77,6 +85,8 @@ _LOGGER = logging.getLogger(__name__)
 
 _INTEGRATION_PATH = Path(__file__).resolve().parent
 _INTEGRATION_PATH_LOGGED = False
+# Version of the stored Unite charging hold (see _charging_hold_store).
+CHARGING_HOLD_STORAGE_VERSION = 1
 
 # Config entries only; there is no YAML configuration.
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -110,6 +120,8 @@ class RuntimeData:
     device_slug: str
     device_name: str
     model: str = MODEL_NEXT
+    # Unite only: the charging hold and its switch (CONF_CHARGING_CONTROL).
+    charging_control: bool = False
     # Present when the REST API is configured (independent of whether it is
     # currently reachable).
     rest_coordinator: WebastoRestCoordinator | None = None
@@ -192,6 +204,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> b
         registers=get_readable_registers(model),
         model=model,
     )
+    # Unite charging control: the hold is restored before the first poll and
+    # before the platforms, so neither a restart nor a disabled switch
+    # entity loses it, and the first poll writes 0 A again.
+    charging_control = model == MODEL_UNITE and bool(
+        entry.options.get(CONF_CHARGING_CONTROL, False)
+    )
+    # Loaded for every model: after a change from the Unite to the Next, or
+    # with the option off, an active hold is lifted after the first poll.
+    hold_store = _charging_hold_store(hass, entry.entry_id)
+    stored_data = await hold_store.async_load()
+    stored_hold = ChargingHold.from_dict(stored_data) if stored_data is not None else None
+    if charging_control and stored_hold is not None:
+        bridge.restore_charging_hold(stored_hold)
 
     update_interval = timedelta(seconds=_clamp(scan_interval, MIN_SCAN_INTERVAL, MAX_SCAN_INTERVAL))
     coordinator = WebastoDataCoordinator(
@@ -203,7 +228,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> b
         config_entry=entry,
         device_model_name=get_model_display_name(model),
         model=model,
+        charging_fallback_current=max_current if charging_control else None,
     )
+    if charging_control:
+
+        @callback
+        def _charging_hold_changed() -> None:
+            # Saved at once, as a task of the entry: the entry waits for it
+            # when it unloads, so a reload right after a change keeps it.
+            entry.async_create_task(
+                hass,
+                hold_store.async_save(bridge.charging_hold.as_dict()),
+                f"{DOMAIN} save charging hold {entry.entry_id}",
+            )
+            # The Charging enabled switch takes its state from the bridge.
+            coordinator.async_update_listeners()
+
+        bridge.set_charging_hold_listener(_charging_hold_changed)
 
     def _create_background_task(coro: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
         return entry.async_create_background_task(
@@ -212,6 +253,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> b
 
     try:
         await coordinator.async_config_entry_first_refresh()
+        if not charging_control and stored_hold is not None:
+            await _async_lift_stored_hold(hold_store, bridge, stored_hold, max_current)
 
         rest_coordinator: WebastoRestCoordinator | None = None
         if (rest_client := build_rest_client(hass, entry, model)) is not None:
@@ -229,6 +272,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> b
             device_name=device_name,
             model=model,
             rest_coordinator=rest_coordinator,
+            charging_control=charging_control,
         )
 
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -365,6 +409,36 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Clean up when a config entry is deleted."""
 
     forget_connection(hass, entry.entry_id)
+    await _charging_hold_store(hass, entry.entry_id).async_remove()
+
+
+async def _async_lift_stored_hold(
+    store: Store[dict[str, Any]], bridge: ModbusBridge, hold: ChargingHold, max_current: int
+) -> None:
+    """Lift a stored hold when charging control is not in effect.
+
+    That is the case when the option was turned off, or the model was
+    changed from the Unite to the Next. Without charging control nothing
+    would lift the 0 A limit, and the hold would come back when the option
+    is turned on again. A failed write keeps the
+    store, so the next setup tries again.
+    """
+
+    if hold.paused:
+        current = hold.requested_current if hold.requested_current is not None else max_current
+        try:
+            await bridge.async_write_register(get_register(CURRENT_LIMIT_KEY), current)
+        except WebastoModbusError as err:
+            _LOGGER.warning("Could not lift the charging hold (charging control is off): %s", err)
+            return
+        _LOGGER.info("Charging control is off: lifted the charging hold (%s A)", current)
+    await store.async_remove()
+
+
+def _charging_hold_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Return the store that keeps the Unite charging hold of an entry."""
+
+    return Store(hass, CHARGING_HOLD_STORAGE_VERSION, f"{DOMAIN}.{entry_id}.charging_hold")
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> None:
@@ -469,13 +543,21 @@ def _resolve_runtime(hass: HomeAssistant, call: ServiceCall) -> RuntimeData:
 
 
 def _require_session_command_support(runtime: RuntimeData) -> None:
-    """Raise if the configured model has no start/stop-session command register."""
+    """Raise if the wallbox can't start and stop sessions with this setup.
 
-    if runtime.model != MODEL_NEXT:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="session_command_unsupported",
-        )
+    The Next has a session command register (5006). The Unite has none; it
+    starts and stops through the charging hold, which the charging control
+    option turns on.
+    """
+
+    if runtime.model == MODEL_NEXT or runtime.charging_control:
+        return
+    raise ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="charging_control_disabled"
+        if runtime.model == MODEL_UNITE
+        else "session_command_unsupported",
+    )
 
 
 def _write_failed(err: WebastoModbusError) -> HomeAssistantError:
@@ -561,7 +643,30 @@ async def _async_send_session_command(call: ServiceCall, value: int) -> None:
     runtime = _resolve_runtime(call.hass, call)
     _require_session_command_support(runtime)
     try:
-        await runtime.bridge.async_send_session_command(value)
+        if runtime.model != MODEL_UNITE:
+            await runtime.bridge.async_send_session_command(value)
+        elif value == SESSION_COMMAND_START_VALUE:
+            # A no-op when nothing is held, so a limit set elsewhere stays.
+            current = await runtime.bridge.async_resume_charging(runtime.max_current)
+            if current is not None:
+                # Show the written limit on the current-limit number entity.
+                async_dispatcher_send(
+                    call.hass,
+                    SIGNAL_REGISTER_WRITTEN,
+                    runtime.device_slug,
+                    CURRENT_LIMIT_KEY,
+                    current,
+                )
+        else:
+            # Like a session on the Next: the hold ends when the car is
+            # unplugged. The Charging enabled switch follows the bridge.
+            session = session_snapshot(runtime.coordinator.data)
+            if session.vehicle_connected is False:
+                # As on the Next, stop without a car does nothing; a hold
+                # would only stop the next car.
+                _LOGGER.debug("stop_session: no vehicle connected, nothing to stop")
+                return
+            await runtime.bridge.async_pause_charging(until_unplug=True, session=session)
     except WebastoModbusError as err:
         raise _write_failed(err) from err
     await runtime.coordinator.async_request_refresh()

@@ -11,7 +11,7 @@ A community project, not affiliated with Webasto, Ampure or Home Assistant.
 ## What you get
 
 - Live charging data: state, current and power per phase, session and total energy, faults.
-- Control: set the charging current (or pause with `0`), start and stop sessions on a Next, switch a Unite between one and three phases.
+- Control: set the charging current (or pause with `0`), start and stop sessions (on a Unite with the Charging control option), switch a Unite between one and three phases.
 - Solar surplus charging, charge targets and notifications as ready-made [blueprints](#blueprints).
 - Optional extras through the wallbox web interface: free charging, LED settings, restart, and firmware info on a Next.
 - Runs on its own: keeps the wallbox out of fail-safe mode and recovers after power cuts or reboots.
@@ -60,9 +60,9 @@ Select **Import** to add a blueprint, then create an automation from it.
 | Blueprint | What it does | |
 | :--- | :--- | :--- |
 | Solar surplus optimizer | Follows your grid export with the charging current. A Unite can drop to one phase to start charging from about 1.4 kW. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftomwellnitz%2FWebasto-Next-Modbus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwebasto_next_modbus%2Fsolar_optimizer.yaml) |
-| Charge target | Charges a set amount of energy (kWh), then stops. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftomwellnitz%2FWebasto-Next-Modbus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwebasto_next_modbus%2Fcharge_target.yaml) |
-| Charge until full | Stops once the car draws almost no power anymore. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftomwellnitz%2FWebasto-Next-Modbus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwebasto_next_modbus%2Fcharge_until_full.yaml) |
-| FastCharge / FullCharge | Starts or stops charging from two toggle helpers. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftomwellnitz%2FWebasto-Next-Modbus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwebasto_next_modbus%2Ffastcharge_fullcharge.yaml) |
+| Charge target | Charges a set amount of energy (kWh), then stops. Unite: needs the Charging control option. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftomwellnitz%2FWebasto-Next-Modbus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwebasto_next_modbus%2Fcharge_target.yaml) |
+| Charge until full | Stops once the car draws almost no power anymore. Unite: needs the Charging control option. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftomwellnitz%2FWebasto-Next-Modbus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwebasto_next_modbus%2Fcharge_until_full.yaml) |
+| FastCharge / FullCharge | Starts or stops charging from two toggle helpers. Unite: needs the Charging control option. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftomwellnitz%2FWebasto-Next-Modbus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwebasto_next_modbus%2Ffastcharge_fullcharge.yaml) |
 | Event notifications | Sends a phone notification when charging starts or stops, the cable is plugged in, a fault occurs, and more. | [Import](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ftomwellnitz%2FWebasto-Next-Modbus%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fwebasto_next_modbus%2Fevent_notifications.yaml) |
 
 For your own automations, see the [triggers and actions](docs/automations.md).

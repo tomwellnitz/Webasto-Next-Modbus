@@ -59,12 +59,14 @@
           "rest_enabled": "Enable REST API",
           "rest_host": "REST API host (optional)",
           "rest_username": "REST API Username",
-          "rest_password": "REST API Password"
+          "rest_password": "REST API Password",
+          "charging_control": "Charging control (Unite only)"
         },
         "data_description": {
           "rest_enabled": "Enable optional REST API for LED brightness, firmware info, and diagnostics.",
           "rest_host": "Leave empty to use the Modbus host. Set it when the web interface has a different address, for example when Modbus goes through a gateway. Enter a hostname or IP address only, without https:// or a port.",
-          "rest_password": "Password for the wallbox web interface (usually 'admin' user)."
+          "rest_password": "Password for the wallbox web interface (usually 'admin' user).",
+          "charging_control": "Adds the Charging enabled switch and lets start_session/stop_session stop and start charging. While charging is stopped, the integration holds the current limit at 0 A and writes it again after each poll. Keep free charging on so that every plug-in starts a session. Leave this off if other software (for example evcc) controls the current."
         }
       }
     },
@@ -296,6 +298,9 @@
       }
     },
     "switch": {
+      "charging_enabled": {
+        "name": "Charging enabled"
+      },
       "free_charging": {
         "name": "Free Charging"
       },
@@ -382,6 +387,9 @@
     },
     "set_lockable_cable_failed": {
       "message": "Failed to change cable locking: {error}"
+    },
+    "charging_control_disabled": {
+      "message": "Starting and stopping charging on the Unite needs the charging control option. Turn it on under Configure."
     }
   },
   "device_automation": {
@@ -447,7 +455,7 @@
     },
     "start_session": {
       "name": "Start charging session",
-      "description": "Starts a charging session (Webasto Next only).",
+      "description": "Starts a charging session. On the Unite, turns the Charging enabled switch on (needs the Charging control option).",
       "fields": {
         "config_entry_id": {
           "name": "Wallbox",
@@ -457,7 +465,7 @@
     },
     "stop_session": {
       "name": "Stop charging session",
-      "description": "Cancels the active charging session (Webasto Next only).",
+      "description": "Cancels the active charging session. On the Unite, turns the Charging enabled switch off (needs the Charging control option).",
       "fields": {
         "config_entry_id": {
           "name": "Wallbox",

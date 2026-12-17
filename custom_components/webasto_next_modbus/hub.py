@@ -7,7 +7,7 @@ import contextlib
 import logging
 import time
 from collections.abc import Awaitable, Callable, Coroutine, Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any, Final, TypeVar
 
 from modbus_connection import (
@@ -18,6 +18,7 @@ from modbus_connection import (
 )
 
 from .const import (
+    MIN_CHARGING_CURRENT,
     MODEL_NEXT,
     MODEL_UNITE,
     REGISTER_TYPE,
@@ -79,6 +80,9 @@ _UNSUPPORTED_REGISTER_CODES: Final = frozenset({1, 2})
 # short outage must not drop a register that works, so the block comes back.
 OPTIONAL_BLOCK_FAILURE_LIMIT: Final = 3
 OPTIONAL_BLOCK_BACKOFF: Final = 600.0  # seconds
+
+# The dynamic charging-current limit (5004), which the charging hold drives.
+CURRENT_LIMIT_KEY: Final = "set_current_a"
 
 
 class WebastoModbusError(Exception):
@@ -220,6 +224,61 @@ def life_bit_interval(com_timeout: object, model: str = MODEL_NEXT) -> float:
     return float(min(max(interval, LIFE_BIT_MIN_INTERVAL), LIFE_BIT_MAX_INTERVAL))
 
 
+@dataclass(slots=True)
+class ChargingHold:
+    """State of the Unite charging hold; stored per entry across restarts."""
+
+    paused: bool = False
+    # The limit to write back on resume (the last one requested for 5004).
+    requested_current: int | None = None
+    # A hold from stop_session ends when the car is unplugged, like a session
+    # on the Next. A hold from the Charging enabled switch stays until the
+    # switch is turned on.
+    until_unplug: bool = False
+    # A car was connected during an until-unplug hold, so the next
+    # "no car" ends the hold (a hold started without a car does not end at
+    # once).
+    vehicle_seen: bool = False
+    # Session markers of an until-unplug hold, to find an unplug that no
+    # poll saw (a re-plug within one scan interval, or Home Assistant or
+    # the wallbox offline): the end time of the last session (it changes
+    # when a session ends, which on the Unite is the unplug) and the
+    # highest session energy seen (it drops to 0 when the session ends).
+    session_end_time: int | None = None
+    session_energy: int | None = None
+
+    def as_dict(self) -> dict[str, bool | int | None]:
+        """Return the hold as JSON-safe data for the store."""
+
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ChargingHold:
+        """Build a hold from stored data; unknown or invalid fields are ignored."""
+
+        def _int(key: str) -> int | None:
+            value = data.get(key)
+            return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+        return cls(
+            paused=data.get("paused") is True,
+            requested_current=_int("requested_current"),
+            until_unplug=data.get("until_unplug") is True,
+            vehicle_seen=data.get("vehicle_seen") is True,
+            session_end_time=_int("session_end_time"),
+            session_energy=_int("session_energy"),
+        )
+
+
+@dataclass(frozen=True)
+class SessionSnapshot:
+    """What the last poll showed about the car and the session (None: unknown)."""
+
+    vehicle_connected: bool | None = None
+    session_end_time: int | None = None
+    session_energy: int | None = None
+
+
 class ModbusBridge:
     """Read and write wallbox registers over a Modbus unit.
 
@@ -278,6 +337,14 @@ class ModbusBridge:
         # on the shared connection, so no request (not even a retry of one
         # that was in flight) may use the unit afterwards.
         self._closed = False
+        # Charging hold (Unite "Charging enabled" switch). While paused, every
+        # write to the current limit (5004) writes 0 A instead and the
+        # requested value is kept for the resume.
+        self._hold = ChargingHold()
+        # Serialises everything that writes 5004 or changes the hold, so a
+        # re-assert can't write 0 A after a resume (or the other way round).
+        self._hold_lock = asyncio.Lock()
+        self._hold_listener: Callable[[], None] | None = None
 
     # ------------------------------------------------------------------ #
     # Life bit
@@ -470,6 +537,18 @@ class ModbusBridge:
         if not register.writable:
             raise ValueError(f"Register {register.key} is not writable")
 
+        if register.key == CURRENT_LIMIT_KEY:
+            async with self._hold_lock:
+                self._hold.requested_current = value
+                self._hold_changed()
+                if self._hold.paused:
+                    _LOGGER.debug(
+                        "Charging is paused: keeping %s A for the resume, writing 0 A", value
+                    )
+                    value = 0
+                await self._async_write_current_limit(value)
+            return
+
         await self._call_with_retry(
             lambda: self._async_write_register_once(register, value),
             f"write register {register.key}",
@@ -490,6 +569,194 @@ class ModbusBridge:
         await self.async_write_register(register, SESSION_COMMAND_IDLE_VALUE)
         await asyncio.sleep(SESSION_COMMAND_RESET_DELAY)
         await self.async_write_register(register, value)
+
+    # ------------------------------------------------------------------ #
+    # Charging hold
+    # ------------------------------------------------------------------ #
+
+    @property
+    def charging_paused(self) -> bool:
+        """Return True while the charging hold keeps the current limit at 0 A."""
+
+        return self._hold.paused
+
+    @property
+    def requested_current(self) -> int | None:
+        """Return the last current limit requested for register 5004."""
+
+        return self._hold.requested_current
+
+    @property
+    def charging_hold(self) -> ChargingHold:
+        """Return a copy of the hold state (for the store)."""
+
+        return replace(self._hold)
+
+    def restore_charging_hold(self, hold: ChargingHold) -> None:
+        """Restore the stored hold at setup, before the first poll (no write).
+
+        The first poll writes 0 A when the hold is active.
+        """
+
+        self._hold = replace(hold)
+
+    def set_charging_hold_listener(self, listener: Callable[[], None] | None) -> None:
+        """Call ``listener`` after every change of the hold state."""
+
+        self._hold_listener = listener
+
+    def _hold_changed(self) -> None:
+        if self._hold_listener is not None:
+            self._hold_listener()
+
+    async def async_pause_charging(
+        self, *, until_unplug: bool = False, session: SessionSnapshot | None = None
+    ) -> None:
+        """Stop charging by holding the current limit (5004) at 0 A.
+
+        The Unite has no session command register. A 0 A limit stops the
+        session (SuspendedEVSE). The wallbox can still change the limit: on
+        firmware 3.187 it turns 0 A into its minimum (6 A) while a car waits
+        without a session, an OCPP restart offers the default current for
+        about a second, and the fail-safe sets its own current. So
+        async_reassert_charging_hold() runs after every poll while the hold
+        is active. See docs/unite-charging-control.md.
+
+        ``until_unplug`` (stop_session) ends the hold when the car is
+        unplugged. A hold without it (the switch) stays, and it wins over an
+        until-unplug hold that is already active. ``session`` is the last
+        poll: its session markers let a later poll see an unplug it missed.
+        """
+
+        async with self._hold_lock:
+            previous = replace(self._hold)
+            if previous.requested_current is None and not previous.paused:
+                # Nothing was written since setup: remember the wallbox's own
+                # limit, so the resume writes that back instead of the maximum.
+                try:
+                    value = await self.async_read_register(get_register(CURRENT_LIMIT_KEY))
+                except WebastoModbusError as err:
+                    _LOGGER.debug("Reading the current limit before the pause failed: %s", err)
+                else:
+                    if isinstance(value, int) and value >= MIN_CHARGING_CURRENT:
+                        self._hold.requested_current = value
+            self._hold.paused = True
+            if previous.paused:
+                self._hold.until_unplug = previous.until_unplug and until_unplug
+            else:
+                snapshot = session or SessionSnapshot()
+                self._hold.until_unplug = until_unplug
+                self._hold.vehicle_seen = snapshot.vehicle_connected is True
+                self._hold.session_end_time = snapshot.session_end_time
+                self._hold.session_energy = snapshot.session_energy
+            try:
+                await self._async_write_current_limit(0)
+            except WebastoModbusError:
+                self._hold = previous
+                raise
+            finally:
+                self._hold_changed()
+
+    async def async_resume_charging(self, fallback_current: int) -> int | None:
+        """End the hold and write the requested current limit back.
+
+        Returns the current written, or None when nothing was held (then
+        nothing is written, so a limit set elsewhere stays). When no usable
+        current was requested (none, or below the minimum),
+        ``fallback_current`` is used.
+        """
+
+        async with self._hold_lock:
+            if not self._hold.paused:
+                return None
+            requested = self._hold.requested_current
+            current = (
+                requested
+                if requested is not None and requested >= MIN_CHARGING_CURRENT
+                else fallback_current
+            )
+            return await self._async_end_hold(current)
+
+    async def async_release_after_unplug(
+        self, session: SessionSnapshot, fallback_current: int
+    ) -> int | None:
+        """Track the session during a stop_session hold; end the hold after an unplug.
+
+        The hold ends when a poll sees the car gone after it saw one, or
+        when the session markers show that the session ended in between
+        (an unplug no poll saw). Decides and writes under the hold lock, so
+        a switch-off in between is not lost. The requested limit is written
+        back as it is, 0 included (for example from a solar automation);
+        ``fallback_current`` only when no limit is known. Returns the
+        current written, or None.
+        """
+
+        async with self._hold_lock:
+            hold = self._hold
+            if not (hold.paused and hold.until_unplug):
+                return None
+            before = replace(hold)
+            ended = False
+            if session.session_end_time is not None:
+                if hold.session_end_time is None:
+                    hold.session_end_time = session.session_end_time
+                elif session.session_end_time != hold.session_end_time:
+                    ended = True
+            if session.session_energy is not None:
+                if hold.session_energy is not None and session.session_energy < hold.session_energy:
+                    ended = True
+                elif hold.session_energy is None or session.session_energy > hold.session_energy:
+                    hold.session_energy = session.session_energy
+            if session.vehicle_connected is True:
+                hold.vehicle_seen = True
+            elif session.vehicle_connected is False and hold.vehicle_seen:
+                ended = True
+            if ended:
+                requested = hold.requested_current
+                return await self._async_end_hold(
+                    requested if requested is not None else fallback_current
+                )
+            if hold != before:
+                self._hold_changed()
+            return None
+
+    async def _async_end_hold(self, current: int) -> int:
+        """Write ``current`` and clear the hold (call with the hold lock held)."""
+
+        await self._async_write_current_limit(current)
+        self._hold = ChargingHold(requested_current=current)
+        self._hold_changed()
+        return current
+
+    async def async_reassert_charging_hold(self) -> None:
+        """Write 0 A again if the wallbox changed the current limit.
+
+        Reads the limit first, so the register is only written when the
+        wallbox changed it. If the read fails, write 0 A anyway. Runs under
+        the hold lock, so a resume during the read can't end at 0 A.
+        """
+
+        async with self._hold_lock:
+            if not self._hold.paused:
+                return
+            register = get_register(CURRENT_LIMIT_KEY)
+            try:
+                value = await self.async_read_register(register)
+            except WebastoModbusError as err:
+                _LOGGER.debug("Reading the current limit failed, writing 0 A: %s", err)
+                value = None
+            if value == 0:
+                return
+            _LOGGER.debug("Current limit is %s while charging is paused, writing 0 A", value)
+            await self._async_write_current_limit(0)
+
+    async def _async_write_current_limit(self, value: int) -> None:
+        register = get_register(CURRENT_LIMIT_KEY)
+        await self._call_with_retry(
+            lambda: self._async_write_register_once(register, value),
+            f"write register {register.key}",
+            WRITE_ATTEMPTS,
+        )
 
     async def _call_with_retry(
         self,
