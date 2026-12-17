@@ -141,7 +141,7 @@ Picking the **Unite** model in the config flow switches to a corrected register 
 
 - Defaults assume TCP port `502` and unit ID `255`; both are user-configurable during onboarding.
 - The wallbox accepts a **single** Modbus TCP client at a time. Inside Home Assistant, every user of the shared connection to the same host/port shares that slot (the config flow's test read included), and the connection holds it for the lifetime of the config entry. A booting wallbox or a stale socket from another client therefore manifests as transient connection errors that are retried automatically.
-- Registers a given firmware doesn't implement are handled automatically: optional blocks are dropped from the read plan after the first error response, and the corresponding entities become unavailable rather than spamming warnings.
+- Registers a given firmware doesn't implement are handled automatically: optional blocks are dropped from the read plan after the first error response that says the register does not exist, and the corresponding entities become unavailable rather than spamming warnings. An optional block that times out is not dropped: the rest of that poll skips the other optional blocks (the bulk read shares one `OPERATION_TIMEOUT`), and after 3 timeouts in a row the block is skipped for 10 minutes, then read again.
 - The Unite three-phase switch (holding register `405`) is undocumented in the vendor Modbus spec and confirmed on firmware 3.187 ([#37](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/37)); on other Unite firmwares the behaviour is unverified.
 - The wallbox web interface uses a self-signed TLS certificate, so the REST client is built on `async_get_clientsession(hass, verify_ssl=False)`.
 

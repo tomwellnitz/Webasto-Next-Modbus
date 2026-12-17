@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Awaitable, Callable, Coroutine, Iterable
 from dataclasses import dataclass
 from typing import Any, Final, TypeVar
@@ -72,10 +73,12 @@ LIFE_BIT_BACKOFF_MAX: Final = LIFE_BIT_MAX_INTERVAL
 # (busy, acknowledge, ...) is transient.
 _UNSUPPORTED_REGISTER_CODES: Final = frozenset({1, 2})
 # An optional block that times out (or drops the link) this many polls in a
-# row is removed from the read plan until the entry reloads. Each timeout
-# costs a request timeout and a reconnect of the shared connection, so a
-# firmware that never answers the block would slow down every poll.
+# row is skipped for OPTIONAL_BLOCK_BACKOFF seconds, then probed again. Each
+# timeout costs a request timeout and a reconnect of the shared connection,
+# so a firmware that never answers the block would slow down every poll; a
+# short outage must not drop a register that works, so the block comes back.
 OPTIONAL_BLOCK_FAILURE_LIMIT: Final = 3
+OPTIONAL_BLOCK_BACKOFF: Final = 600.0  # seconds
 
 
 class WebastoModbusError(Exception):
@@ -258,6 +261,11 @@ class ModbusBridge:
         self._read_plan: tuple[ReadRequest, ...] = _build_read_plan(self._readable_registers)
         # Transport failures in a row per optional block (start address).
         self._optional_block_failures: dict[int, int] = {}
+        # Monotonic time until which a silent optional block is not read.
+        self._optional_block_skip_until: dict[int, float] = {}
+        # Blocks that were backed off at least once (warned about once).
+        self._optional_block_warned: set[int] = set()
+        self._clock: Callable[[], float] = time.monotonic
         self._life_bit_task: asyncio.Task[None] | None = None
         # Set by the coordinator after a successful poll; wakes the life-bit
         # loop out of its error backoff.
@@ -540,14 +548,26 @@ class ModbusBridge:
         data: dict[str, float | int | str | None] = {}
 
         read_any = False
+        # The whole bulk read shares one OPERATION_TIMEOUT. After an optional
+        # block timed out, the others are not read in this poll either: a
+        # second silent block could use up the budget and lose the core data.
+        optional_timed_out = False
+        now = self._clock()
         for request in self._read_plan:
+            optional_block = all(reg.optional for reg in request.registers)
+            if optional_block and (
+                optional_timed_out
+                or self._optional_block_skip_until.get(request.start_address, 0.0) > now
+            ):
+                for definition in request.registers:
+                    data[definition.key] = None
+                continue
             try:
                 registers = await self._read_block(
                     request.register_type, request.start_address, request.count
                 )
             except ModbusExceptionError as err:
                 detail = _describe_modbus_exception(err)
-                optional_block = all(reg.optional for reg in request.registers)
                 if not read_any and not optional_block:
                     # The first (core) block came back as an error: the
                     # wallbox is offline or still booting. Don't bother with
@@ -587,25 +607,31 @@ class ModbusBridge:
                 # a firmware that does not answer the Unite phase register)
                 # must not fail the whole poll once core data was read. A
                 # real outage makes the next core block fail anyway.
-                optional_block = all(reg.optional for reg in request.registers)
                 if self._closed or not read_any or not optional_block:
                     raise
-                failures = self._optional_block_failures.get(request.start_address, 0) + 1
-                self._optional_block_failures[request.start_address] = failures
+                optional_timed_out = True
+                address = request.start_address
+                failures = self._optional_block_failures.get(address, 0) + 1
+                self._optional_block_failures[address] = failures
                 if failures >= OPTIONAL_BLOCK_FAILURE_LIMIT:
-                    _LOGGER.warning(
-                        "Removing optional register block @%s from read plan until the "
-                        "entry reloads (no answer in %s polls in a row): %s",
-                        request.start_address,
+                    # The count stays at the limit: a failed probe after the
+                    # backoff starts the next backoff at once.
+                    self._optional_block_skip_until[address] = now + OPTIONAL_BLOCK_BACKOFF
+                    warned = address in self._optional_block_warned
+                    log = _LOGGER.debug if warned else _LOGGER.warning
+                    self._optional_block_warned.add(address)
+                    log(
+                        "Optional register block @%s did not answer in %s polls in a row; "
+                        "skipping it for %.0f minutes: %s",
+                        address,
                         failures,
+                        OPTIONAL_BLOCK_BACKOFF / 60,
                         err,
                     )
-                    self._read_plan = tuple(r for r in self._read_plan if r is not request)
-                    self._optional_block_failures.pop(request.start_address, None)
                 else:
                     _LOGGER.debug(
                         "Optional register block @%s temporarily failed (%s/%s): %s",
-                        request.start_address,
+                        address,
                         failures,
                         OPTIONAL_BLOCK_FAILURE_LIMIT,
                         err,
@@ -616,6 +642,8 @@ class ModbusBridge:
 
             read_any = True
             self._optional_block_failures.pop(request.start_address, None)
+            if self._optional_block_skip_until.pop(request.start_address, None) is not None:
+                _LOGGER.info("Optional register block @%s answers again", request.start_address)
             for definition in request.registers:
                 offset = definition.address - request.start_address
                 slice_end = offset + definition.count
