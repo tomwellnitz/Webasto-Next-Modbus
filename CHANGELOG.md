@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-17 - Settings and REST fixes
+
 ### Fixed
 
 - **Settings no longer show a value the wallbox did not apply.** After a change, the free charging switch, the phase switch, LED brightness, the randomised start delay and the LED dimming level show the requested value until the wallbox reports it. When the wallbox accepted the change but did not apply it, they showed the requested value until Home Assistant restarted. They now show the real value again within about two minutes ([#176](https://github.com/tomwellnitz/Webasto-Next-Modbus/pull/176), thanks to [@beschoenen](https://github.com/beschoenen)).
