@@ -605,7 +605,19 @@ async def _async_service_set_failsafe(call: ServiceCall) -> None:
     amps = min(int(call.data["amps"]), runtime.max_current)
     await _async_write(call.hass, runtime, "failsafe_current_a", amps)
     if "timeout_s" in call.data:
-        await _async_write(call.hass, runtime, "failsafe_timeout_s", int(call.data["timeout_s"]))
+        try:
+            await _async_write(
+                call.hass, runtime, "failsafe_timeout_s", int(call.data["timeout_s"])
+            )
+        except HomeAssistantError as err:
+            # Registers 2000 and 2002 can't be written in one request. Say that
+            # the current is already set, so the user knows what to retry.
+            cause = err.__cause__ or err
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="failsafe_timeout_write_failed",
+                translation_placeholders={"amps": str(amps), "error": str(cause)},
+            ) from cause
     await runtime.coordinator.async_request_refresh()
 
 

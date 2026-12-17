@@ -337,6 +337,9 @@
     "write_failed": {
       "message": "Schreibvorgang an der Wallbox fehlgeschlagen: {error}"
     },
+    "failsafe_timeout_write_failed": {
+      "message": "Der Fail-Safe-Strom wurde auf {amps} A gesetzt, aber der Timeout konnte nicht geschrieben werden: {error}"
+    },
     "rest_not_enabled": {
       "message": "Die REST-API ist für diese Wallbox nicht aktiviert."
     },
