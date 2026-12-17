@@ -6,12 +6,13 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
 )
-from homeassistant.const import CONF_HOST, EntityCategory
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import WebastoConfigEntry
+from .const import rest_host
 from .coordinator import WebastoDataCoordinator
 from .entity import build_device_info
 
@@ -26,7 +27,8 @@ async def async_setup_entry(
     """Set up the connectivity and charging binary sensors."""
 
     runtime = entry.runtime_data
-    host = entry.data[CONF_HOST]
+    # Only used for the device page link to the web interface.
+    host = rest_host(entry.data, entry.options)
     async_add_entities(
         [
             WebastoConnectivitySensor(runtime.coordinator, host, runtime.device_name),

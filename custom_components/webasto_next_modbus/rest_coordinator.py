@@ -7,7 +7,6 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
@@ -24,6 +23,7 @@ from .const import (
     REST_FETCH_TIMEOUT,
     REST_SCAN_INTERVAL,
     REST_SYSTEM_SECTION_INTERVAL,
+    rest_host,
 )
 from .rest_client import AuthenticationError, RestClient, RestClientError, RestData
 
@@ -165,7 +165,7 @@ def build_rest_client(hass: HomeAssistant, entry: ConfigEntry, model: str) -> Re
     # without SSL verification is used (never closed by the client).
     session = async_get_clientsession(hass, verify_ssl=False)
     return RestClient(
-        entry.data[CONF_HOST],
+        rest_host(entry.data, options),
         options.get(CONF_REST_USERNAME, DEFAULT_REST_USERNAME),
         password,
         session,

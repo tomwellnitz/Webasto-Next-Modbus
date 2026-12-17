@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 DOMAIN: Final = "webasto_next_modbus"
 DEFAULT_PORT: Final = 502
@@ -23,6 +24,9 @@ CONF_NAME: Final = "name"
 CONF_REST_ENABLED: Final = "rest_enabled"
 CONF_REST_USERNAME: Final = "rest_username"
 CONF_REST_PASSWORD: Final = "rest_password"
+# Optional host of the web interface (REST API) when it differs from the
+# Modbus host, for example behind a Modbus gateway or on another interface.
+CONF_REST_HOST: Final = "rest_host"
 DEFAULT_REST_USERNAME: Final = "admin"
 REST_SCAN_INTERVAL: Final = 60  # REST API polling interval (seconds)
 # The Next's `system` section (firmware, MACs, counters, LED brightness) is
@@ -849,6 +853,12 @@ _SWITCH_REGISTERS_BY_MODEL: Final[dict[str, tuple[RegisterDefinition, ...]]] = {
     MODEL_NEXT: SWITCH_REGISTERS,
     MODEL_UNITE: UNITE_SWITCH_REGISTERS,
 }
+
+
+def rest_host(data: Mapping[str, Any], options: Mapping[str, Any]) -> str:
+    """Return the host of the web interface: the REST host option, else the Modbus host."""
+
+    return str(options.get(CONF_REST_HOST) or data.get("host", ""))
 
 
 def normalize_model(model: str | None) -> str:

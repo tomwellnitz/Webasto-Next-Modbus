@@ -57,11 +57,13 @@
           "variant": "Variant",
           "name": "Name (optional)",
           "rest_enabled": "Enable REST API",
+          "rest_host": "REST API host (optional)",
           "rest_username": "REST API Username",
           "rest_password": "REST API Password"
         },
         "data_description": {
           "rest_enabled": "Enable optional REST API for LED brightness, firmware info, and diagnostics.",
+          "rest_host": "Leave empty to use the Modbus host. Set it when the web interface has a different address, for example when Modbus goes through a gateway. Enter a hostname or IP address only, without https:// or a port.",
           "rest_password": "Password for the wallbox web interface (usually 'admin' user)."
         }
       }
@@ -70,6 +72,7 @@
       "invalid_interval": "Interval is outside the supported range.",
       "rest_password_required": "REST API is enabled but no password is stored.",
       "rest_cannot_connect": "Could not connect to REST API. Check credentials and network.",
+      "invalid_rest_host": "Enter a hostname or IP address only, without https://, a port or a path.",
       "rest_connection_failed": "Could not connect to REST API. Check credentials and network.",
       "invalid_auth": "The username or password was rejected by the wallbox."
     }

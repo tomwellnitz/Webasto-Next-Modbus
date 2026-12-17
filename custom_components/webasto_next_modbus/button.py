@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonDeviceClass, ButtonEntity
-from homeassistant.const import CONF_HOST, EntityCategory
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -15,6 +15,7 @@ from .const import (
     SESSION_COMMAND_START_VALUE,
     SESSION_COMMAND_STOP_VALUE,
     get_button_registers,
+    rest_host,
 )
 from .device_trigger import TRIGGER_KEEPALIVE_SENT, async_fire_device_trigger
 from .entity import WebastoRegisterEntity, WebastoRestEntity
@@ -34,7 +35,8 @@ async def async_setup_entry(
 
     runtime = entry.runtime_data
 
-    host = entry.data[CONF_HOST]
+    # Only used for the device page link to the web interface.
+    host = rest_host(entry.data, entry.options)
 
     entities: list[ButtonEntity] = [
         WebastoButton(

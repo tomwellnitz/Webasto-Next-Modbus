@@ -49,7 +49,7 @@ Go to **Settings → Devices & services → Add integration**, search for **Weba
 | Model | *Webasto Next* or *Webasto / Ampure Unite* |
 | Variant | 11 kW or 22 kW |
 
-For the extras (LED, free charging, firmware, restart), open the entry → ⋮ → **Configure**, turn on **REST API features** and enter the login of the wallbox web interface. Host and port can be changed later under ⋮ → **Reconfigure**, without losing history or automations.
+For the extras (LED, free charging, firmware, restart), open the entry → ⋮ → **Configure**, turn on **REST API features** and enter the login of the wallbox web interface. If the web interface has a different address than Modbus (for example behind a Modbus gateway), enter it in **REST API host**; leave it empty to use the Modbus host. Host and port can be changed later under ⋮ → **Reconfigure**, without losing history or automations.
 
 Several wallboxes: add the integration once per wallbox.
 
