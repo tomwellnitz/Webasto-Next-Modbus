@@ -9,6 +9,7 @@
 ### Fixed
 
 - **No `connection_lost` trigger on every setup retry.** If the wallbox was unreachable when Home Assistant started, every setup retry fired `connection_lost`, and `connection_restored` never followed. The connection triggers now fire only after the wallbox was reachable once.
+- **A wallbox that is offline when Home Assistant starts gets the connection repair issue.** Every setup retry starts a new poll counter, so the count of failed polls started at 0 again and never reached the threshold. The count now survives the retries. It is cleared after a successful poll, on unload and on removal.
 
 ## [2.1.1] - 2026-12-17 - Settings and REST fixes
 

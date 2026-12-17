@@ -109,6 +109,32 @@ async def test_setup_retries_when_wallbox_unreachable(
     assert not hass.states.async_all("persistent_notification")
 
 
+async def test_connection_issue_appears_while_setup_is_retrying(
+    hass: HomeAssistant, config_entry: MockConfigEntry
+) -> None:
+    """Each setup retry has a new coordinator; the failure count must survive it."""
+
+    config_entry.add_to_hass(hass)
+    issue_id = f"connection_failed_{config_entry.entry_id}"
+
+    for attempt in range(1, FAILURE_ISSUE_THRESHOLD + 1):
+        if attempt == 1:
+            await hass.config_entries.async_setup(config_entry.entry_id)
+        else:
+            # What Home Assistant's retry timer does.
+            await hass.config_entries.async_reload(config_entry.entry_id)
+        await hass.async_block_till_done()
+        assert config_entry.state is ConfigEntryState.SETUP_RETRY
+        issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+        assert (issue is not None) is (attempt >= FAILURE_ISSUE_THRESHOLD)
+
+    # Removing the entry forgets the count and the issue.
+    await hass.config_entries.async_remove(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    assert config_entry.entry_id not in hass.data.get(f"{DOMAIN}_failure_counts", {})
+
+
 async def test_migrate_minor_version_1(hass: HomeAssistant, wallbox: VirtualWallboxState) -> None:
     """Entries from before 1.2 get model/variant stored and an empty name dropped."""
 

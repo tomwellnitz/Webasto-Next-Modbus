@@ -62,7 +62,7 @@ from .const import (
     legacy_device_slug,
     normalize_model,
 )
-from .coordinator import WebastoDataCoordinator, connection_issue_id
+from .coordinator import WebastoDataCoordinator, clear_failure_count, connection_issue_id
 from .device_trigger import TRIGGER_KEEPALIVE_SENT, async_fire_device_trigger
 from .hub import ModbusBridge, WebastoModbusError
 from .rest_client import RestClientError
@@ -335,6 +335,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> 
     # Nothing polls an unloaded entry any more, so its connection issue could
     # never clear itself; a reload recreates it if the problem persists.
     ir.async_delete_issue(hass, DOMAIN, connection_issue_id(entry.entry_id))
+    clear_failure_count(hass, entry.entry_id)
 
     _LOGGER.info("Config entry %s unloaded successfully", entry.entry_id)
     return unload_ok
@@ -344,6 +345,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Clean up when a config entry is deleted."""
 
     ir.async_delete_issue(hass, DOMAIN, connection_issue_id(entry.entry_id))
+    clear_failure_count(hass, entry.entry_id)
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> None:

@@ -38,6 +38,27 @@ def connection_issue_id(entry_id: str) -> str:
     return f"connection_failed_{entry_id}"
 
 
+_FAILURE_COUNTS_KEY = f"{DOMAIN}_failure_counts"
+
+
+def _failure_counts(hass: HomeAssistant) -> dict[str, int]:
+    """Failed polls in a row per entry, kept outside the coordinator.
+
+    Home Assistant creates a new coordinator for every setup retry; a count
+    on the coordinator restarted at 0 each time, so a wallbox that was
+    offline at startup never reached FAILURE_ISSUE_THRESHOLD.
+    """
+
+    counts: dict[str, int] = hass.data.setdefault(_FAILURE_COUNTS_KEY, {})
+    return counts
+
+
+def clear_failure_count(hass: HomeAssistant, entry_id: str) -> None:
+    """Forget an entry's failure count (on unload and removal)."""
+
+    _failure_counts(hass).pop(entry_id, None)
+
+
 class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Coordinate Modbus polling and expose decoded values."""
 
@@ -60,7 +81,7 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.device_model_name = device_model_name
         self._model = model
         self.entry_id = entry_id
-        self.consecutive_failures = 0
+        self.consecutive_failures = _failure_counts(hass).get(entry_id, 0)
         self.last_success: datetime | None = None
         self.last_failure: datetime | None = None
         self.last_error: str | None = None
@@ -85,6 +106,7 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             data = await self._bridge.async_read_data()
         except WebastoModbusError as err:
             self.consecutive_failures += 1
+            _failure_counts(self.hass)[self.entry_id] = self.consecutive_failures
             self.last_failure = datetime.now(UTC)
             self.last_error = str(err)
             if self._connection_online:
@@ -106,6 +128,7 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             restored = self._connection_online is False
             self._connection_online = True
             self.consecutive_failures = 0
+            clear_failure_count(self.hass, self.entry_id)
             self.last_success = datetime.now(UTC)
             self.last_error = None
             self._delete_connection_issue()
