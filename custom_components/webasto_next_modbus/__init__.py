@@ -558,6 +558,12 @@ async def _async_service_set_led_brightness(call: ServiceCall) -> None:
     """Handle service to set LED brightness via REST API."""
 
     runtime = _resolve_runtime(call.hass, call)
+    # Check the model first: enabling the REST API would not help a Unite.
+    if runtime.model != MODEL_NEXT:
+        # The Unite has no 0-100 brightness, only the LED dimming level select.
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="led_brightness_unsupported"
+        )
     rest = _require_rest(runtime)
     try:
         await rest.client.set_led_brightness(int(call.data["brightness"]))

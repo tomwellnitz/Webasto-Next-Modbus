@@ -5,6 +5,7 @@
 ### Fixed
 
 - **Settings no longer show a value the wallbox did not apply.** After a change, the free charging switch, the phase switch, LED brightness, the randomised start delay and the LED dimming level show the requested value until the wallbox reports it. When the wallbox accepted the change but did not apply it, they showed the requested value until Home Assistant restarted. They now show the real value again within about two minutes ([#176](https://github.com/tomwellnitz/Webasto-Next-Modbus/pull/176), thanks to [@beschoenen](https://github.com/beschoenen)).
+- **`set_led_brightness` on a Unite now reports a usage error.** The Unite has no 0–100 LED brightness, only the LED dimming level. The action reported a failed write ("Failed to set the LED brightness: ..."). It now rejects the call as invalid, with a message that points to the LED dimming level. The action description says that it is for the Next. ([#179](https://github.com/tomwellnitz/Webasto-Next-Modbus/pull/179), thanks to [@beschoenen](https://github.com/beschoenen))
 
 ## [2.1.0] - 2026-12-17 - Separate REST API host, for evcc's Modbus proxy
 

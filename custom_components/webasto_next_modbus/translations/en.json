@@ -338,6 +338,9 @@
     "set_led_brightness_failed": {
       "message": "Failed to set the LED brightness: {error}"
     },
+    "led_brightness_unsupported": {
+      "message": "The Unite has no LED brightness. Use the LED dimming level instead."
+    },
     "set_free_charging_failed": {
       "message": "Failed to change free charging: {error}"
     },
@@ -455,7 +458,7 @@
     },
     "set_led_brightness": {
       "name": "Set LED brightness",
-      "description": "Sets the LED brightness of the wallbox (requires the REST API).",
+      "description": "Sets the LED brightness of a Webasto Next (requires the REST API). The Unite uses the LED dimming level instead.",
       "fields": {
         "config_entry_id": {
           "name": "Wallbox",

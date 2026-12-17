@@ -338,6 +338,9 @@
     "set_led_brightness_failed": {
       "message": "LED-Helligkeit konnte nicht gesetzt werden: {error}"
     },
+    "led_brightness_unsupported": {
+      "message": "Die Unite hat keine LED-Helligkeit. Verwende stattdessen die LED-Dimmstufe."
+    },
     "set_free_charging_failed": {
       "message": "Free Charging konnte nicht geändert werden: {error}"
     },
@@ -455,7 +458,7 @@
     },
     "set_led_brightness": {
       "name": "LED-Helligkeit setzen",
-      "description": "Setzt die LED-Helligkeit der Wallbox (erfordert die REST-API).",
+      "description": "Setzt die LED-Helligkeit einer Webasto Next (erfordert die REST-API). Die Unite verwendet stattdessen die LED-Dimmstufe.",
       "fields": {
         "config_entry_id": {
           "name": "Wallbox",
