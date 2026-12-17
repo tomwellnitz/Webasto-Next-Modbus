@@ -12,7 +12,12 @@ from typing import Any, cast
 
 import voluptuous as vol
 from homeassistant.components.modbus import async_get_unit
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+    ConfigEntryState,
+)
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import (
@@ -24,7 +29,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 from modbus_connection import ModbusTcpParams
 
@@ -62,7 +67,7 @@ from .const import (
     legacy_device_slug,
     normalize_model,
 )
-from .coordinator import WebastoDataCoordinator, connection_issue_id
+from .coordinator import WebastoDataCoordinator, connection_issue_id, forget_connection
 from .device_trigger import TRIGGER_KEEPALIVE_SENT, async_fire_device_trigger
 from .hub import ModbusBridge, WebastoModbusError
 from .rest_client import RestClientError
@@ -122,6 +127,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """
 
     _register_services(hass)
+
+    @callback
+    def _forget_disabled_entry(change: ConfigEntryChange, entry: ConfigEntry) -> None:
+        # Disabling an entry in setup retry does not call async_unload_entry,
+        # so its repair issue and connection memory would stay behind.
+        if (
+            entry.domain == DOMAIN
+            and change is ConfigEntryChange.UPDATED
+            and entry.disabled_by is not None
+            and entry.state is ConfigEntryState.NOT_LOADED
+        ):
+            forget_connection(hass, entry.entry_id)
+
+    async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, _forget_disabled_entry)
     return True
 
 
@@ -333,7 +352,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> 
         _LOGGER.debug("Connection closed for entry %s", entry.entry_id)
 
     # Nothing polls an unloaded entry any more, so its connection issue could
-    # never clear itself; a reload recreates it if the problem persists.
+    # never clear itself. The failure count and connection state stay: after a
+    # reload the next failed poll continues counting and recreates the issue.
     ir.async_delete_issue(hass, DOMAIN, connection_issue_id(entry.entry_id))
 
     _LOGGER.info("Config entry %s unloaded successfully", entry.entry_id)
@@ -343,7 +363,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Clean up when a config entry is deleted."""
 
-    ir.async_delete_issue(hass, DOMAIN, connection_issue_id(entry.entry_id))
+    forget_connection(hass, entry.entry_id)
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> None:

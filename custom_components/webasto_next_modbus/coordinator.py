@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -38,6 +39,44 @@ def connection_issue_id(entry_id: str) -> str:
     return f"connection_failed_{entry_id}"
 
 
+@dataclass
+class ConnectionMemory:
+    """What an entry knows about its connection, across setup retries and reloads.
+
+    ``failures`` counts failed polls in a row (for the repair issue).
+    ``online`` is the last known connection state: None until the first poll
+    of a wallbox that was never reached, then True or False (for the
+    connection_lost / connection_restored triggers).
+    """
+
+    failures: int = 0
+    online: bool | None = None
+
+
+# Kept in hass.data, not on entry.runtime_data, because it must outlive a
+# failed setup: Home Assistant creates a new coordinator for every setup retry
+# and reload, runtime_data is only set once the first poll succeeded, and the
+# entry's async_on_unload callbacks run after every failed setup attempt too.
+# It holds plain values, no runtime objects. Cleared on removal and when the
+# entry is disabled (forget_connection).
+_CONNECTION_MEMORY_KEY = f"{DOMAIN}_connection_memory"
+
+
+def connection_memory(hass: HomeAssistant, entry_id: str) -> ConnectionMemory:
+    """Return the connection memory of an entry, creating it on first use."""
+
+    memories: dict[str, ConnectionMemory] = hass.data.setdefault(_CONNECTION_MEMORY_KEY, {})
+    return memories.setdefault(entry_id, ConnectionMemory())
+
+
+def forget_connection(hass: HomeAssistant, entry_id: str) -> None:
+    """Drop an entry's connection memory and its repair issue."""
+
+    memories: dict[str, ConnectionMemory] = hass.data.get(_CONNECTION_MEMORY_KEY, {})
+    memories.pop(entry_id, None)
+    ir.async_delete_issue(hass, DOMAIN, connection_issue_id(entry_id))
+
+
 class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Coordinate Modbus polling and expose decoded values."""
 
@@ -60,11 +99,14 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.device_model_name = device_model_name
         self._model = model
         self.entry_id = entry_id
-        self.consecutive_failures = 0
+        # Failure count and connection state survive setup retries and
+        # reloads, so the repair issue still appears for a wallbox that is
+        # offline at startup, and a connection_lost before a reload is still
+        # followed by connection_restored.
+        self._memory = connection_memory(hass, entry_id)
         self.last_success: datetime | None = None
         self.last_failure: datetime | None = None
         self.last_error: str | None = None
-        self._connection_online = True
         self._issue_id = connection_issue_id(entry_id)
 
         super().__init__(
@@ -75,6 +117,16 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=update_interval,
         )
 
+    @property
+    def consecutive_failures(self) -> int:
+        """Failed polls in a row, counted across setup retries and reloads."""
+
+        return self._memory.failures
+
+    @consecutive_failures.setter
+    def consecutive_failures(self, value: int) -> None:
+        self._memory.failures = value
+
     async def _async_update_data(self) -> dict[str, Any]:
         previous_data: dict[str, Any] | None = self.data if isinstance(self.data, dict) else None
         try:
@@ -83,8 +135,9 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.consecutive_failures += 1
             self.last_failure = datetime.now(UTC)
             self.last_error = str(err)
-            if self._connection_online:
-                self._connection_online = False
+            # A wallbox that was never reached (None) has no connection to lose.
+            if self._memory.online:
+                self._memory.online = False
                 async_fire_device_trigger(
                     self.hass,
                     self._device_slug,
@@ -99,14 +152,14 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 translation_placeholders={"error": str(err)},
             ) from err
         else:
-            restored = not self._connection_online
+            restored = self._memory.online is False
+            self._memory.online = True
             self.consecutive_failures = 0
             self.last_success = datetime.now(UTC)
             self.last_error = None
             self._delete_connection_issue()
             self._bridge.notify_reachable()
             if restored:
-                self._connection_online = True
                 async_fire_device_trigger(
                     self.hass,
                     self._device_slug,
