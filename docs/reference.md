@@ -14,7 +14,7 @@ Everything the integration creates, what each action does and how often data is 
 | Binary sensors | Connected (stays available while the wallbox is offline, useful in automations), Charging |
 | Switches | Charging enabled (Unite only, with the *Charging control* option), three-phase charging (Unite only, see [limitations](support.md#known-limitations)) |
 
-The Unite also reports the number of active phases, the charge point power and the L1/L2/L3 voltages. It has no session RFID tag or smart-vehicle detection.
+The Unite also reports the number of active phases, the charge point power and the L1/L2/L3 voltages. It reports the session RFID tag from firmware 3.156 on. It has no smart-vehicle detection. The diagnostic sensor *Installed phases* (disabled by default) shows how the wallbox is installed: single-phase or three-phase. A three-phase wallbox can show single-phase while it is stuck at single-phase.
 
 On the Unite, the diagnostic sensor *Applied current limit* shows the charging current limit that the wallbox reports at each poll. This includes the values the wallbox sets by itself, for example 6 A after a 0 A write without a session, or the fail-safe current after a keep-alive gap. The *Charging current limit* number keeps showing the last value that was set.
 
@@ -47,7 +47,7 @@ Some niche entities start **disabled** and can be enabled on the device page: th
 
 On the Unite, the REST sensors and binary sensors show settings of the wallbox. Home Assistant cannot change them. Each one appears only when the wallbox reports its field, so older firmware does not get entities that stay unknown. The installer settings stay read-only, so that a typo or an automation cannot raise the installation current limit, which protects the house connection. Leaving *Modbus TCP* as the load management mode can stop the Modbus control of this integration. With the *Authorization mode* *Accept all RFID cards* or *Autostart*, turning free charging off does not keep others from charging. The fields are listed in [`rest-api-unite.md`](rest-api-unite.md).
 
-On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. On the Unite, the integration does not read them yet.
+On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. On the Unite, the serial number, the firmware version and the brand appear on the device page, and the model code of the wallbox appears as the model ID. They are read over Modbus once, after the first successful poll.
 
 ## Actions
 

@@ -185,6 +185,13 @@
           "three_phase": "Dreiphasig"
         }
       },
+      "installed_phases": {
+        "name": "Installierte Phasen",
+        "state": {
+          "single_phase": "Einphasig",
+          "three_phase": "Dreiphasig"
+        }
+      },
       "session_max_current_a": {
         "name": "Maximaler Strom"
       },

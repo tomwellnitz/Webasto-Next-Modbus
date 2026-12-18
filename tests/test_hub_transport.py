@@ -195,6 +195,31 @@ async def test_operation_has_a_total_time_budget(monkeypatch: pytest.MonkeyPatch
     assert unit.disconnects == 1
 
 
+@pytest.mark.parametrize(
+    ("error", "disconnects"),
+    [(ModbusTimeoutError("no response"), 1), (ModbusConnectionError("connection lost"), 0)],
+)
+async def test_single_attempt_read_is_not_retried(error: Exception, disconnects: int) -> None:
+    """A read that must not delay a poll is not retried.
+
+    Only a request that was sent and timed out drops the link; the read has
+    no budget of its own that could expire while it waits in the queue.
+    """
+
+    unit = ScriptedUnit(_raising(error))
+    bridge = _bridge(unit)
+
+    with pytest.raises(WebastoModbusError):
+        await bridge.async_read_register_single_attempt(CORE)
+
+    assert len(unit.requests) == 1
+    assert unit.disconnects == disconnects
+
+
+async def test_single_attempt_read_returns_the_value() -> None:
+    assert await _bridge(ScriptedUnit()).async_read_register_single_attempt(CORE) == 1
+
+
 async def test_cancellation_is_not_swallowed() -> None:
     async def _hang(_kind: str, _address: int, _count: int) -> list[int] | None:
         await asyncio.sleep(3600)

@@ -18,7 +18,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
     DOMAIN,
-    MANUFACTURER,
     MODEL,
     RegisterDefinition,
 )
@@ -56,11 +55,13 @@ def build_device_info(
 
     Firmware/hardware versions and MAC addresses come from the REST API and
     are pushed to the device registry by the REST coordinator once known.
+    No manufacturer: setup sets the default, and on the Unite the brand the
+    wallbox reports replaces it. An entity added later (for example on the
+    first REST refresh) would otherwise reset the brand.
     """
     url_host = f"[{host}]" if ":" in host and not host.startswith("[") else host
     return DeviceInfo(
         identifiers={(DOMAIN, unique_prefix)},
-        manufacturer=MANUFACTURER,
         model=model_name or MODEL,
         name=device_name,
         configuration_url=f"https://{url_host}",

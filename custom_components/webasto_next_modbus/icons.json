@@ -70,6 +70,9 @@
       "number_of_phases": {
         "default": "mdi:transmission-tower"
       },
+      "installed_phases": {
+        "default": "mdi:transmission-tower"
+      },
       "plug_cycles": {
         "default": "mdi:ev-plug-type2"
       },

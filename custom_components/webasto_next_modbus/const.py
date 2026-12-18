@@ -224,6 +224,10 @@ PHASE_COUNT_MAP: Final = {
     0: "single_phase",
     1: "three_phase",
 }
+# Register 404 (installed phases) is a code like 405. 3 is mapped too, in
+# case a firmware reports a phase count there: a three-phase install must
+# never show as unknown.
+INSTALLED_PHASES_MAP: Final = {**PHASE_COUNT_MAP, 3: "three_phase"}
 
 SMART_VEHICLE_STATE_MAP: Final = {
     0: "not_detected",
@@ -713,8 +717,17 @@ CONTROL_REGISTERS: Final[tuple[RegisterDefinition, ...]] = (
 #     not been verified on all firmwares.
 # --------------------------------------------------------------------------- #
 
-_UNITE_SENSOR_SKIP: Final = frozenset({"session_user_id", "smart_vehicle_detected"})
+_UNITE_SENSOR_SKIP: Final = frozenset({"smart_vehicle_detected"})
 _UNITE_SENSOR_OVERRIDES: Final[dict[str, dict[str, object]]] = {
+    # The RFID card of the session: input registers 1516-1530 on the Unite,
+    # one UTF-16BE character per register (firmware 3.156 or newer, so
+    # optional). Same register and decoding as evcc's Vestel driver.
+    "session_user_id": {
+        "address": 1516,
+        "count": 15,
+        "encoding": "utf-16-be",
+        "optional": True,
+    },
     "charge_point_state": {"options": UNITE_CHARGE_POINT_STATE_MAP},
     # The Unite has no documented fault-code enum, so it surfaces the raw
     # numeric code. Drop the "enum" device class so Home Assistant does not
@@ -793,12 +806,34 @@ def _build_unite_sensor_registers() -> tuple[RegisterDefinition, ...]:
                 translation_key="chargepoint_power_w",
             ),
             RegisterDefinition(
+                key="installed_phases",
+                name="Installed Phases",
+                # How the wallbox is installed, as a code, not a count:
+                # 0 = single-phase, 1 = three-phase. evcc's Vestel driver reads
+                # it the same way and offers phase switching only on 1 (a
+                # three-phase EVC04 on 3.187 does, evcc issue 21708). A Unite
+                # on 3.187 that charges single-phase reads 0. It does not
+                # follow the active phase mode; that is register 405.
+                address=404,
+                count=1,
+                register_type="input",
+                data_type="uint16",
+                entity="sensor",
+                device_class="enum",
+                entity_category="diagnostic",
+                options=INSTALLED_PHASES_MAP,
+                optional=True,
+                translation_key="installed_phases",
+                entity_registry_enabled_default=False,
+            ),
+            RegisterDefinition(
                 key="number_of_phases",
                 name="Number of Phases",
                 # The active phase mode is the phase-switch holding register
-                # (405): 0 = single-phase, 1 = three-phase. Register 404 (input)
-                # reports the installed phase count, which stays at 3 on a
-                # three-phase install and so doesn't track the active mode.
+                # (405): 0 = single-phase, 1 = three-phase. Register 404 (input,
+                # the "installed_phases" sensor) is a code for how the wallbox
+                # is installed (0 or 1, not a phase count) and so doesn't
+                # track the active mode.
                 address=405,
                 count=1,
                 register_type="holding",
@@ -838,6 +873,28 @@ def _build_unite_sensor_registers() -> tuple[RegisterDefinition, ...]:
 
 UNITE_SENSOR_REGISTERS: Final[tuple[RegisterDefinition, ...]] = _build_unite_sensor_registers()
 
+
+def _unite_identity_register(key: str, address: int, count: int) -> RegisterDefinition:
+    return RegisterDefinition(
+        key=key,
+        name=key,
+        address=address,
+        count=count,
+        register_type="input",
+        data_type="string",
+        entity="diagnostic",
+        encoding="utf-16-be",
+        optional=True,
+    )
+
+
+# Identity of the Unite, read once and shown on the device page (not polled).
+# One UTF-16BE character per register, as in evcc's Vestel driver.
+UNITE_SERIAL_NUMBER_REGISTER: Final = _unite_identity_register("serial_number", 100, 25)
+UNITE_FIRMWARE_REGISTER: Final = _unite_identity_register("firmware_version", 230, 50)
+UNITE_BRAND_REGISTER: Final = _unite_identity_register("brand", 190, 10)
+UNITE_MODEL_REGISTER: Final = _unite_identity_register("model", 210, 5)
+
 # Failsafe (2000/2002) and the charging-current limit (5004) are holding
 # registers on the Unite too, so the number entities are unchanged.
 UNITE_NUMBER_REGISTERS: Final[tuple[RegisterDefinition, ...]] = NUMBER_REGISTERS
@@ -853,7 +910,7 @@ UNITE_CONTROL_REGISTERS: Final[tuple[RegisterDefinition, ...]] = ()
 # Phase switching (1 <-> 3 phase) via holding register 405. Undocumented in the
 # v1.00 Modbus spec but confirmed working on Unite FW 3.187 (community reports
 # in issue #37). Write value 1 = three-phase, 0 = single-phase; the active phase
-# count is read back from `number_of_phases` (404). Marked optional so it is
+# mode is read back from `number_of_phases` (405). Marked optional so it is
 # harmless on firmwares that don't implement it.
 UNITE_PHASE_SWITCH_REGISTER: Final = RegisterDefinition(
     key="phase_switch",
@@ -937,6 +994,19 @@ def get_switch_registers(model: str | None = None) -> tuple[RegisterDefinition, 
     """Return the Modbus switch register definitions for the given model."""
 
     return _SWITCH_REGISTERS_BY_MODEL[normalize_model(model)]
+
+
+def get_identity_registers(model: str | None = None) -> tuple[RegisterDefinition, ...]:
+    """Return the identity registers read once for the device page."""
+
+    if normalize_model(model) == MODEL_UNITE:
+        return (
+            UNITE_SERIAL_NUMBER_REGISTER,
+            UNITE_FIRMWARE_REGISTER,
+            UNITE_BRAND_REGISTER,
+            UNITE_MODEL_REGISTER,
+        )
+    return ()
 
 
 def get_control_registers(model: str | None = None) -> tuple[RegisterDefinition, ...]:
