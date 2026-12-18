@@ -102,6 +102,9 @@
       },
       "voltage_l3": {
         "default": "mdi:sine-wave"
+      },
+      "applied_current_limit_a": {
+        "default": "mdi:current-ac"
       }
     },
     "number": {

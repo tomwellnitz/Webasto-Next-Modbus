@@ -34,6 +34,7 @@ from virtual_wallbox.simulator import Scenario, VirtualWallboxState, register_vi
 CURRENT_LIMIT = 5004
 SWITCH = "switch.wallbox_charging_enabled"
 NUMBER = "number.wallbox_charging_current_limit"
+APPLIED = "sensor.wallbox_applied_current_limit"
 
 
 def _bridge(unit: MockModbusUnit) -> ModbusBridge:
@@ -208,6 +209,41 @@ async def test_stored_hold_survives_a_restart(
     # The requested limit survived too: the resume does not write the maximum.
     await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: SWITCH}, blocking=True)
     assert unite_wallbox.read_block("holding", CURRENT_LIMIT, 1) == [14]
+
+
+@fake_modbus
+async def test_polled_limit_during_a_hold_does_not_change_the_hold(
+    hass: HomeAssistant, unite_wallbox: VirtualWallboxState
+) -> None:
+    """The Unite polls 5004: a value the wallbox sets during a hold is shown, then held again."""
+
+    await _setup(hass, MODEL_UNITE)
+    await hass.services.async_call(
+        "number", "set_value", {ATTR_ENTITY_ID: NUMBER, "value": 12}, blocking=True
+    )
+    await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: SWITCH}, blocking=True)
+    await _poll(hass)
+    assert float(hass.states.get(APPLIED).state) == 0
+
+    # The wallbox sets its minimum by itself (0 A without a session).
+    unite_wallbox.write_register(CURRENT_LIMIT, 6)
+    await _poll(hass)
+
+    # The poll shows the wallbox value, and the re-assert after it writes 0 A.
+    assert float(hass.states.get(APPLIED).state) == 6
+    assert float(hass.states.get(NUMBER).state) != 6
+    assert unite_wallbox.read_block("holding", CURRENT_LIMIT, 1) == [0]
+    bridge = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.bridge
+    assert bridge.charging_paused
+    assert bridge.requested_current == 12
+    assert hass.states.get(SWITCH).state == STATE_OFF
+
+    await _poll(hass)
+    assert float(hass.states.get(APPLIED).state) == 0
+
+    # The resume writes the requested limit, not the polled 6 A.
+    await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: SWITCH}, blocking=True)
+    assert unite_wallbox.read_block("holding", CURRENT_LIMIT, 1) == [12]
 
 
 @fake_modbus

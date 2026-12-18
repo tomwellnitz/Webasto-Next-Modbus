@@ -226,6 +226,9 @@
         "state": {
           "ok": "Keine Fehler"
         }
+      },
+      "applied_current_limit_a": {
+        "name": "Angewendetes Ladestrom Limit"
       }
     },
     "number": {
