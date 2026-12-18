@@ -120,6 +120,9 @@
       },
       "load_management_mode": {
         "default": "mdi:transmission-tower"
+      },
+      "applied_current_limit_a": {
+        "default": "mdi:current-ac"
       }
     },
     "number": {

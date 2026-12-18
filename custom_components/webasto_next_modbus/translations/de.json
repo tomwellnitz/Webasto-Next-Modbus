@@ -275,6 +275,9 @@
           "modbus_tcp": "Modbus TCP",
           "disabled": "Deaktiviert"
         }
+      },
+      "applied_current_limit_a": {
+        "name": "Angewendetes Ladestrom Limit"
       }
     },
     "number": {

@@ -308,6 +308,9 @@
           "modbus_tcp": "Modbus TCP",
           "disabled": "Disabled"
         }
+      },
+      "applied_current_limit_a": {
+        "name": "Applied current limit"
       }
     },
     "text": {

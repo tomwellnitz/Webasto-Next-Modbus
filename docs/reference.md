@@ -16,6 +16,8 @@ Everything the integration creates, what each action does and how often data is 
 
 The Unite also reports the number of active phases, the charge point power and the L1/L2/L3 voltages. It has no session RFID tag or smart-vehicle detection.
 
+On the Unite, the diagnostic sensor *Applied current limit* shows the charging current limit that the wallbox reports at each poll. This includes the values the wallbox sets by itself, for example 6 A after a 0 A write without a session, or the fail-safe current after a keep-alive gap. The *Charging current limit* number keeps showing the last value that was set.
+
 The Unite has no start/stop command. Turn on the *Charging control* option (Configure on the integration) to get the *Charging enabled* switch, and to let the `start_session` and `stop_session` actions stop and start charging. The option is off by default. Leave it off if other software (for example evcc) controls the charging current. Keep free charging on, so that each plug-in starts a session. See [Unite charging control](unite-charging-control.md) for the tests on firmware 3.187.
 
 - Turn the switch off to stop charging. The integration sets the charging current limit to 0 A and keeps it there. The wallbox can change the limit by itself, for example to 6 A when a car is connected without a session, or to its default current for about 1 s after an OCPP restart. The integration then writes 0 A again at the next poll, so a car can charge for up to one scan interval.

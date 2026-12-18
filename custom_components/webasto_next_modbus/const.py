@@ -810,6 +810,27 @@ def _build_unite_sensor_registers() -> tuple[RegisterDefinition, ...]:
                 optional=True,
                 translation_key="number_of_phases",
             ),
+            RegisterDefinition(
+                key="applied_current_limit_a",
+                name="Applied Current Limit",
+                # The current limit (5004) as the wallbox reports it, read back
+                # as evcc and unite_ev_charger do. It shows the values the Unite
+                # sets by itself (6 A for 0 A without a session, the fail-safe
+                # current after a keep-alive gap). A separate sensor, so the
+                # number keeps showing what was set. Optional, because a
+                # firmware may not answer the read.
+                address=5004,
+                count=1,
+                register_type="holding",
+                data_type="uint16",
+                entity="sensor",
+                unit="A",
+                device_class="current",
+                state_class="measurement",
+                entity_category="diagnostic",
+                optional=True,
+                translation_key="applied_current_limit_a",
+            ),
         )
     )
     return tuple(regs)
