@@ -22,6 +22,7 @@ from .const import (
     UNITE_LOAD_MANAGEMENT_MODES,
     UNITE_OPERATION_MODES,
     UNITE_RANDOMISED_DELAY_MAX,
+    UNITE_WRITABLE_FIELDS,
 )
 
 if TYPE_CHECKING:
@@ -435,6 +436,25 @@ class RestClient:
         await self._update_config(
             [self._unite_update("installationSettings.lockableCable", "1" if enabled else "0")]
         )
+
+    async def set_unite_setting(self, field_key: str, value: str) -> None:
+        """Change one Unite setting (only those in ``UNITE_WRITABLE_FIELDS``).
+
+        The value is sent in the form the wallbox reports for that field
+        (for example ``"1"``, ``"true"`` or ``"True"``).
+
+        Raises:
+            ValueError: If the field may not be changed.
+            RestClientError: If called on a non-Unite model or the request fails.
+        """
+        if not self._is_unite:
+            msg = "Unite settings are only available on the Unite"
+            raise RestClientError(msg)
+        if field_key not in UNITE_WRITABLE_FIELDS:
+            msg = f"The setting {field_key!r} cannot be changed"
+            raise ValueError(msg)
+
+        await self._update_config([self._unite_update(field_key, value)])
 
     async def set_free_charging(self, enabled: bool) -> None:
         """Enable or disable free charging mode.

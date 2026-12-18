@@ -36,16 +36,16 @@ Some niche entities start **disabled** and can be enabled on the device page: th
 | Platform | Next | Unite |
 | :--- | :--- | :--- |
 | Sensors | Comboard and powerboard firmware, plug cycles and error counter (diagnostic); signal voltages L1/L2/L3, active errors | Authorization mode; operation mode, installation current limit, load shedding minimum current, unbalanced load maximum current and load management mode (diagnostic, disabled) |
-| Binary sensors | | Off-peak charging (diagnostic); off-peak charging on weekends, unbalanced load detection, Wi-Fi hotspot and continue charging after power loss (diagnostic, disabled) |
+| Binary sensors | | Off-peak charging on weekends and unbalanced load detection (diagnostic, disabled) |
 | Numbers | LED brightness (0–100 %) | Randomised start delay (0–1800 s) |
-| Selects | | LED dimming level |
-| Switches | Free charging | Free charging; cable locking |
+| Selects | | LED dimming level; authorization mode (disabled) |
+| Switches | Free charging | Free charging; off-peak charging; cable locking, continue charging after power loss and Wi-Fi hotspot (disabled) |
 | Text | Free charging tag ID | Free charging tag ID |
 | Buttons | Restart wallbox | Restart wallbox |
 
 *Cable locking* keeps a cable plugged into the Unite's socket locked while no car is connected (with a car connected, the cable is always locked). It changes the installer setting `installationSettings.lockableCable`. It appears only when the wallbox reports this setting, and it starts **disabled**: enable it on the device page.
 
-On the Unite, the REST sensors and binary sensors show settings of the wallbox. Home Assistant cannot change them. Each one appears only when the wallbox reports its field, so older firmware does not get entities that stay unknown. The installer settings stay read-only, so that a typo or an automation cannot raise the installation current limit, which protects the house connection. Leaving *Modbus TCP* as the load management mode can stop the Modbus control of this integration. With the *Authorization mode* *Accept all RFID cards* or *Autostart*, turning free charging off does not keep others from charging. The fields are listed in [`rest-api-unite.md`](rest-api-unite.md).
+On the Unite, Home Assistant can change four settings over REST: *Off-peak charging*, *Continue charging after power loss* and *Wi-Fi hotspot* are switches, and *Authorization mode* is also a select. The select and the switches except *Off-peak charging* start **disabled**: enable them on the device page. The hotspot opens an access point, and with *Autostart* anyone can charge. The *Authorization mode* sensor stays the default for dashboards. The REST sensors and binary sensors show the other settings, and Home Assistant cannot change them. Each entity appears only when the wallbox reports its field, so older firmware does not get entities that stay unknown. The installer settings stay read-only, so that a typo or an automation cannot raise the installation current limit, which protects the house connection. Leaving *Modbus TCP* as the load management mode can stop the Modbus control of this integration. With the *Authorization mode* *Accept all RFID cards* or *Autostart*, turning free charging off does not keep others from charging. The fields are listed in [`rest-api-unite.md`](rest-api-unite.md).
 
 On the Next, the firmware and hardware version of the comboard and the MAC addresses also appear on the device page. On the Unite, the integration does not read them yet.
 

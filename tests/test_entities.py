@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.const import EntityCategory
 
 from custom_components.webasto_next_modbus.binary_sensor import WebastoChargingSensor
 from custom_components.webasto_next_modbus.button import WebastoButton
@@ -828,7 +830,7 @@ async def test_unite_number_of_phases_tracks_phase_switch_register() -> None:
 
 
 def test_unite_settings_are_read_only_entities() -> None:
-    """Installer settings and authorization mode are sensors, on/off settings binary sensors."""
+    """Installer settings and authorization mode are sensors; read-only on/off settings binary."""
 
     from custom_components.webasto_next_modbus.binary_sensor import (
         UNITE_REST_BINARY_SENSORS,
@@ -843,8 +845,8 @@ def test_unite_settings_are_read_only_entities() -> None:
     data = RestData(
         authorization_mode="ocpp_list",
         installation_current_limit=16,
-        off_peak_charging=True,
-        wifi_hotspot_enabled=None,
+        off_peak_weekends=True,
+        unbalanced_load_detection=None,
     )
     rest = _DummyRestCoordinator(data)
 
@@ -874,7 +876,133 @@ def test_unite_settings_are_read_only_entities() -> None:
         d.key: WebastoRestBinarySensor(rest, "192.0.2.60", d, DEVICE_NAME, "Unite")  # type: ignore[arg-type]
         for d in UNITE_REST_BINARY_SENSORS
     }
-    assert binary["off_peak_charging"].is_on is True
-    assert binary["off_peak_charging"].entity_registry_enabled_default is True
-    assert binary["wifi_hotspot"].is_on is None
-    assert binary["wifi_hotspot"].entity_registry_enabled_default is False
+    # The settings Home Assistant can change are switches, not binary sensors.
+    assert set(binary) == {"off_peak_weekends", "unbalanced_load_detection"}
+    assert binary["off_peak_weekends"].is_on is True
+    assert binary["unbalanced_load_detection"].is_on is None
+    assert all(not b.entity_registry_enabled_default for b in binary.values())
+
+
+def _setting_switch(key: str, data: Any) -> Any:
+    from custom_components.webasto_next_modbus.switch import (
+        UNITE_SETTING_SWITCHES,
+        WebastoUniteSettingSwitch,
+    )
+
+    definition = next(d for d in UNITE_SETTING_SWITCHES if d.key == key)
+    rest = _DummyRestCoordinator(data)
+    rest.client.set_unite_setting = AsyncMock()
+    switch = WebastoUniteSettingSwitch(rest, "192.0.2.61", definition, DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+    switch.hass = MagicMock()
+    switch.async_write_ha_state = MagicMock()
+    return switch, rest
+
+
+@pytest.mark.parametrize(
+    ("key", "field", "field_key", "on", "off", "enabled"),
+    [
+        ("off_peak_charging", "off_peak_charging", "generalSettings.ecoCharge", "1", "0", True),
+        (
+            "continue_charging_after_power_loss",
+            "continue_charging_after_power_loss",
+            "ocppConfigurations.continueChargingAfterPowerLoss",
+            "True",
+            "False",
+            False,
+        ),
+        (
+            "wifi_hotspot",
+            "wifi_hotspot_enabled",
+            "wifiHotspotSettings.enable",
+            "true",
+            "false",
+            False,
+        ),
+    ],
+)
+async def test_unite_setting_switch_writes_the_wallbox_values(
+    key: str, field: str, field_key: str, on: str, off: str, enabled: bool
+) -> None:
+    """Each switch writes its field in the form the wallbox reports it."""
+
+    from custom_components.webasto_next_modbus.rest_client import RestData
+
+    switch, rest = _setting_switch(key, RestData(**{field: False}))
+    assert switch.is_on is False
+    assert switch.entity_category == EntityCategory.CONFIG
+    assert switch.entity_registry_enabled_default is enabled
+
+    async def _refresh() -> None:
+        rest.data = RestData(**{field: True})
+        switch._handle_coordinator_update()
+
+    rest.async_refresh_after_write.side_effect = _refresh
+    await switch.async_turn_on()
+    rest.client.set_unite_setting.assert_awaited_once_with(field_key, on)
+    assert switch.is_on is True
+    assert switch._pending_state is None
+
+    rest.client.set_unite_setting.reset_mock()
+    rest.async_refresh_after_write.side_effect = None
+    await switch.async_turn_off()
+    rest.client.set_unite_setting.assert_awaited_once_with(field_key, off)
+
+
+async def test_unite_setting_switch_reverts_when_the_write_fails() -> None:
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.webasto_next_modbus.rest_client import RestClientError, RestData
+
+    switch, rest = _setting_switch("off_peak_charging", RestData(off_peak_charging=True))
+    rest.client.set_unite_setting.side_effect = RestClientError("boom")
+
+    with pytest.raises(HomeAssistantError) as err:
+        await switch.async_turn_off()
+
+    assert err.value.translation_key == "set_unite_setting_failed"
+    assert switch.is_on is True
+    rest.async_refresh_after_write.assert_not_awaited()
+
+
+def _authorization_select(mode: str | None) -> Any:
+    from custom_components.webasto_next_modbus.rest_client import RestData
+    from custom_components.webasto_next_modbus.select import WebastoAuthorizationModeSelect
+
+    rest = _DummyRestCoordinator(RestData(authorization_mode=mode))
+    rest.client.set_unite_setting = AsyncMock()
+    select = WebastoAuthorizationModeSelect(rest, "192.0.2.62", DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+    select.hass = MagicMock()
+    select.async_write_ha_state = MagicMock()
+    return select, rest
+
+
+async def test_authorization_mode_select_is_a_disabled_config_entity() -> None:
+    """Autostart lets anyone charge: the select is opt-in; the sensor stays the default."""
+
+    select, rest = _authorization_select("ocpp_list")
+
+    assert select.entity_category == EntityCategory.CONFIG
+    assert select.entity_registry_enabled_default is False
+    assert select.options == ["local_list", "accept_all", "auto_start", "ocpp_list"]
+    assert select.current_option == "ocpp_list"
+
+    await select.async_select_option("local_list")
+
+    rest.client.set_unite_setting.assert_awaited_once_with("authorizationMode.mode", "localList")
+    assert select.current_option == "local_list"
+    rest.async_refresh_after_write.assert_awaited_once()
+
+
+async def test_authorization_mode_select_reverts_when_the_write_fails() -> None:
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.webasto_next_modbus.rest_client import RestClientError
+
+    select, rest = _authorization_select("ocpp_list")
+    rest.client.set_unite_setting.side_effect = RestClientError("boom")
+
+    with pytest.raises(HomeAssistantError) as err:
+        await select.async_select_option("auto_start")
+
+    assert err.value.translation_key == "set_unite_setting_failed"
+    assert select.current_option == "ocpp_list"

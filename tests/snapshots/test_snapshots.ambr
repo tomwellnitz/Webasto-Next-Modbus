@@ -2861,106 +2861,6 @@
     'state': 'on',
   })
 # ---
-# name: test_entities[unite][binary_sensor.wallbox_continue_charging_after_power_loss-entry]
-  EntityRegistryEntrySnapshot({
-    'aliases': list([
-      None,
-    ]),
-    'area_id': None,
-    'capabilities': None,
-    'config_entry_id': <ANY>,
-    'config_subentry_id': None,
-    'device_class': None,
-    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
-    'disabled_by': None,
-    'domain': 'binary_sensor',
-    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.wallbox_continue_charging_after_power_loss',
-    'has_entity_name': True,
-    'hidden_by': None,
-    'icon': None,
-    'id': <ANY>,
-    'labels': set({
-    }),
-    'name': None,
-    'object_id_base': 'Continue charging after power loss',
-    'options': dict({
-    }),
-    'original_device_class': None,
-    'original_icon': None,
-    'original_name': 'Continue charging after power loss',
-    'platform': 'webasto_next_modbus',
-    'previous_unique_id': None,
-    'suggested_object_id': None,
-    'supported_features': 0,
-    'translation_key': 'continue_charging_after_power_loss',
-    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-continue_charging_after_power_loss',
-    'unit_of_measurement': None,
-  })
-# ---
-# name: test_entities[unite][binary_sensor.wallbox_continue_charging_after_power_loss-state]
-  StateSnapshot({
-    'attributes': ReadOnlyDict({
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Continue charging after power loss',
-    }),
-    'context': <ANY>,
-    'entity_id': 'binary_sensor.wallbox_continue_charging_after_power_loss',
-    'last_changed': <ANY>,
-    'last_reported': <ANY>,
-    'last_updated': <ANY>,
-    'state': 'on',
-  })
-# ---
-# name: test_entities[unite][binary_sensor.wallbox_off_peak_charging-entry]
-  EntityRegistryEntrySnapshot({
-    'aliases': list([
-      None,
-    ]),
-    'area_id': None,
-    'capabilities': None,
-    'config_entry_id': <ANY>,
-    'config_subentry_id': None,
-    'device_class': None,
-    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
-    'disabled_by': None,
-    'domain': 'binary_sensor',
-    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.wallbox_off_peak_charging',
-    'has_entity_name': True,
-    'hidden_by': None,
-    'icon': None,
-    'id': <ANY>,
-    'labels': set({
-    }),
-    'name': None,
-    'object_id_base': 'Off-peak charging',
-    'options': dict({
-    }),
-    'original_device_class': None,
-    'original_icon': None,
-    'original_name': 'Off-peak charging',
-    'platform': 'webasto_next_modbus',
-    'previous_unique_id': None,
-    'suggested_object_id': None,
-    'supported_features': 0,
-    'translation_key': 'off_peak_charging',
-    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-off_peak_charging',
-    'unit_of_measurement': None,
-  })
-# ---
-# name: test_entities[unite][binary_sensor.wallbox_off_peak_charging-state]
-  StateSnapshot({
-    'attributes': ReadOnlyDict({
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Off-peak charging',
-    }),
-    'context': <ANY>,
-    'entity_id': 'binary_sensor.wallbox_off_peak_charging',
-    'last_changed': <ANY>,
-    'last_reported': <ANY>,
-    'last_updated': <ANY>,
-    'state': 'off',
-  })
-# ---
 # name: test_entities[unite][binary_sensor.wallbox_off_peak_charging_on_weekends-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
@@ -3059,56 +2959,6 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'off',
-  })
-# ---
-# name: test_entities[unite][binary_sensor.wallbox_wi_fi_hotspot-entry]
-  EntityRegistryEntrySnapshot({
-    'aliases': list([
-      None,
-    ]),
-    'area_id': None,
-    'capabilities': None,
-    'config_entry_id': <ANY>,
-    'config_subentry_id': None,
-    'device_class': None,
-    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
-    'disabled_by': None,
-    'domain': 'binary_sensor',
-    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
-    'entity_id': 'binary_sensor.wallbox_wi_fi_hotspot',
-    'has_entity_name': True,
-    'hidden_by': None,
-    'icon': None,
-    'id': <ANY>,
-    'labels': set({
-    }),
-    'name': None,
-    'object_id_base': 'Wi-Fi hotspot',
-    'options': dict({
-    }),
-    'original_device_class': None,
-    'original_icon': None,
-    'original_name': 'Wi-Fi hotspot',
-    'platform': 'webasto_next_modbus',
-    'previous_unique_id': None,
-    'suggested_object_id': None,
-    'supported_features': 0,
-    'translation_key': 'wifi_hotspot',
-    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-wifi_hotspot',
-    'unit_of_measurement': None,
-  })
-# ---
-# name: test_entities[unite][binary_sensor.wallbox_wi_fi_hotspot-state]
-  StateSnapshot({
-    'attributes': ReadOnlyDict({
-      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Wi-Fi hotspot',
-    }),
-    'context': <ANY>,
-    'entity_id': 'binary_sensor.wallbox_wi_fi_hotspot',
-    'last_changed': <ANY>,
-    'last_reported': <ANY>,
-    'last_updated': <ANY>,
-    'state': 'on',
   })
 # ---
 # name: test_entities[unite][button.wallbox_restart_wallbox-entry]
@@ -3486,6 +3336,69 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': '600.0',
+  })
+# ---
+# name: test_entities[unite][select.wallbox_authorization_mode-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'local_list',
+        'accept_all',
+        'auto_start',
+        'ocpp_list',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'select',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'select.wallbox_authorization_mode',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Authorization mode',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Authorization mode',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'authorization_mode',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-authorization_mode',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][select.wallbox_authorization_mode-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Authorization mode',
+      <SelectEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'local_list',
+        'accept_all',
+        'auto_start',
+        'ocpp_list',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'select.wallbox_authorization_mode',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'local_list',
   })
 # ---
 # name: test_entities[unite][select.wallbox_led_dimming_level-entry]
@@ -5630,6 +5543,57 @@
     'state': 'on',
   })
 # ---
+# name: test_entities[unite][switch.wallbox_continue_charging_after_power_loss-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'switch.wallbox_continue_charging_after_power_loss',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Continue charging after power loss',
+    'options': dict({
+    }),
+    'original_device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+    'original_icon': None,
+    'original_name': 'Continue charging after power loss',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'continue_charging_after_power_loss',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-continue_charging_after_power_loss',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][switch.wallbox_continue_charging_after_power_loss-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'switch',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Continue charging after power loss',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.wallbox_continue_charging_after_power_loss',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
 # name: test_entities[unite][switch.wallbox_free_charging-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
@@ -5679,6 +5643,57 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'on',
+  })
+# ---
+# name: test_entities[unite][switch.wallbox_off_peak_charging-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'switch.wallbox_off_peak_charging',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Off-peak charging',
+    'options': dict({
+    }),
+    'original_device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+    'original_icon': None,
+    'original_name': 'Off-peak charging',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'off_peak_charging',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-off_peak_charging',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][switch.wallbox_off_peak_charging-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'switch',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Off-peak charging',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.wallbox_off_peak_charging',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
   })
 # ---
 # name: test_entities[unite][switch.wallbox_three_phase_charging-entry]
@@ -5731,6 +5746,57 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': 'off',
+  })
+# ---
+# name: test_entities[unite][switch.wallbox_wi_fi_hotspot-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'switch',
+    'entity_category': <EntityCategory.CONFIG: 'config'>,
+    'entity_id': 'switch.wallbox_wi_fi_hotspot',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Wi-Fi hotspot',
+    'options': dict({
+    }),
+    'original_device_class': <SwitchDeviceClass.SWITCH: 'switch'>,
+    'original_icon': None,
+    'original_name': 'Wi-Fi hotspot',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'wifi_hotspot',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-wifi_hotspot',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][switch.wallbox_wi_fi_hotspot-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'switch',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Wi-Fi hotspot',
+    }),
+    'context': <ANY>,
+    'entity_id': 'switch.wallbox_wi_fi_hotspot',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
   })
 # ---
 # name: test_entities[unite][text.wallbox_free_charging_tag_id-entry]

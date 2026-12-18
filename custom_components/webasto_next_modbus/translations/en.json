@@ -87,20 +87,11 @@
       "charging": {
         "name": "Charging"
       },
-      "off_peak_charging": {
-        "name": "Off-peak charging"
-      },
       "off_peak_weekends": {
         "name": "Off-peak charging on weekends"
       },
       "unbalanced_load_detection": {
         "name": "Unbalanced load detection"
-      },
-      "wifi_hotspot": {
-        "name": "Wi-Fi hotspot"
-      },
-      "continue_charging_after_power_loss": {
-        "name": "Continue charging after power loss"
       }
     },
     "sensor": {
@@ -361,6 +352,15 @@
       },
       "lockable_cable": {
         "name": "Cable locking"
+      },
+      "off_peak_charging": {
+        "name": "Off-peak charging"
+      },
+      "wifi_hotspot": {
+        "name": "Wi-Fi hotspot"
+      },
+      "continue_charging_after_power_loss": {
+        "name": "Continue charging after power loss"
       }
     },
     "select": {
@@ -372,6 +372,15 @@
           "mid": "Medium",
           "high": "High",
           "time_based": "Time based"
+        }
+      },
+      "authorization_mode": {
+        "name": "Authorization mode",
+        "state": {
+          "local_list": "RFID local list",
+          "accept_all": "Accept all RFID cards",
+          "auto_start": "Autostart",
+          "ocpp_list": "OCPP backend"
         }
       }
     }
@@ -442,6 +451,9 @@
     },
     "charging_control_disabled": {
       "message": "Starting and stopping charging on the Unite needs the charging control option. Turn it on under Configure."
+    },
+    "set_unite_setting_failed": {
+      "message": "Failed to change the wallbox setting: {error}"
     }
   },
   "device_automation": {
