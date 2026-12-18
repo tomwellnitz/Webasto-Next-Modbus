@@ -54,20 +54,11 @@
       "charging": {
         "name": "Lädt"
       },
-      "off_peak_charging": {
-        "name": "Niedertarif-Laden"
-      },
       "off_peak_weekends": {
         "name": "Niedertarif-Laden am Wochenende"
       },
       "unbalanced_load_detection": {
         "name": "Schieflasterkennung"
-      },
-      "wifi_hotspot": {
-        "name": "WLAN-Hotspot"
-      },
-      "continue_charging_after_power_loss": {
-        "name": "Laden nach Stromausfall fortsetzen"
       }
     },
     "sensor": {
@@ -328,6 +319,15 @@
       },
       "lockable_cable": {
         "name": "Kabelverriegelung"
+      },
+      "off_peak_charging": {
+        "name": "Niedertarif-Laden"
+      },
+      "wifi_hotspot": {
+        "name": "WLAN-Hotspot"
+      },
+      "continue_charging_after_power_loss": {
+        "name": "Laden nach Stromausfall fortsetzen"
       }
     },
     "select": {
@@ -339,6 +339,15 @@
           "mid": "Mittel",
           "high": "Hoch",
           "time_based": "Zeitbasiert"
+        }
+      },
+      "authorization_mode": {
+        "name": "Autorisierungsmodus",
+        "state": {
+          "local_list": "Lokale RFID-Liste",
+          "accept_all": "Alle RFID-Karten akzeptieren",
+          "auto_start": "Autostart",
+          "ocpp_list": "OCPP-Backend"
         }
       }
     }
@@ -442,6 +451,9 @@
     },
     "charging_control_disabled": {
       "message": "Das Starten und Stoppen des Ladens an der Unite benötigt die Option Ladesteuerung. Schalte sie unter Konfigurieren ein."
+    },
+    "set_unite_setting_failed": {
+      "message": "Wallbox-Einstellung konnte nicht geändert werden: {error}"
     }
   },
   "device_automation": {

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -23,6 +27,7 @@ from .coordinator import WebastoDataCoordinator
 from .entity import (
     WebastoRegisterEntity,
     WebastoRestEntity,
+    add_rest_entities_when_reported,
     build_device_info,
     pending_expired,
     pending_started,
@@ -32,6 +37,53 @@ from .rest_client import RestClientError, RestData
 from .rest_coordinator import WebastoRestCoordinator
 
 PARALLEL_UPDATES = 0
+
+
+@dataclass(frozen=True)
+class UniteSettingSwitchDefinition:
+    """An on/off Unite setting that Home Assistant may change over REST."""
+
+    key: str
+    # The RestData field; the switch is added once the wallbox reports it.
+    field: str
+    field_key: str
+    value_fn: Callable[[RestData], bool | None]
+    # The values the wallbox itself reports for on and off.
+    on_value: str
+    off_value: str
+    enabled_default: bool = True
+
+
+UNITE_SETTING_SWITCHES: tuple[UniteSettingSwitchDefinition, ...] = (
+    # Enabled: it explains why a session does not start.
+    UniteSettingSwitchDefinition(
+        "off_peak_charging",
+        "off_peak_charging",
+        "generalSettings.ecoCharge",
+        lambda d: d.off_peak_charging,
+        "1",
+        "0",
+    ),
+    UniteSettingSwitchDefinition(
+        "continue_charging_after_power_loss",
+        "continue_charging_after_power_loss",
+        "ocppConfigurations.continueChargingAfterPowerLoss",
+        lambda d: d.continue_charging_after_power_loss,
+        "True",
+        "False",
+        enabled_default=False,
+    ),
+    # Disabled, so nobody opens an access point by accident.
+    UniteSettingSwitchDefinition(
+        "wifi_hotspot",
+        "wifi_hotspot_enabled",
+        "wifiHotspotSettings.enable",
+        lambda d: d.wifi_hotspot_enabled,
+        "true",
+        "false",
+        enabled_default=False,
+    ),
+)
 
 
 async def async_setup_entry(
@@ -107,6 +159,21 @@ async def async_setup_entry(
 
         entry.async_on_unload(rest.async_add_listener(_add_cable_locking_when_reported))
         _add_cable_locking_when_reported()
+
+        # The other Unite settings: each switch once the wallbox reports its field.
+        model_name = runtime.coordinator.device_model_name
+
+        def _factory(definition: UniteSettingSwitchDefinition) -> Callable[[], Entity]:
+            return lambda: WebastoUniteSettingSwitch(
+                rest, host, definition, runtime.device_name, model_name
+            )
+
+        add_rest_entities_when_reported(
+            entry,
+            rest,
+            async_add_entities,
+            [(definition.field, _factory(definition)) for definition in UNITE_SETTING_SWITCHES],
+        )
 
 
 class WebastoPhaseSwitch(WebastoRegisterEntity, SwitchEntity):
@@ -400,3 +467,31 @@ class WebastoCableLockingSwitch(_WebastoRestSwitch):
 
     async def _async_write(self, enabled: bool) -> None:
         await self.rest_client.set_lockable_cable(enabled)
+
+
+class WebastoUniteSettingSwitch(_WebastoRestSwitch):
+    """An on/off setting of the Unite, changed over REST (allow-listed fields only)."""
+
+    _error_key = "set_unite_setting_failed"
+
+    def __init__(
+        self,
+        coordinator: WebastoRestCoordinator,
+        host: str,
+        definition: UniteSettingSwitchDefinition,
+        device_name: str,
+        model_name: str,
+    ) -> None:
+        """Initialize the setting switch."""
+        self._definition = definition
+        self._attr_entity_registry_enabled_default = definition.enabled_default
+        super().__init__(coordinator, host, definition.key, device_name, model_name)
+
+    def _rest_value(self, rest_data: RestData) -> bool | None:
+        return self._definition.value_fn(rest_data)
+
+    async def _async_write(self, enabled: bool) -> None:
+        definition = self._definition
+        await self.rest_client.set_unite_setting(
+            definition.field_key, definition.on_value if enabled else definition.off_value
+        )

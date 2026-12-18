@@ -174,28 +174,31 @@
         "state": {
           "off": "mdi:lock-open-variant"
         }
-      }
-    },
-    "select": {
-      "led_dimming": {
-        "default": "mdi:brightness-6"
-      }
-    },
-    "binary_sensor": {
+      },
       "off_peak_charging": {
         "default": "mdi:weather-night"
-      },
-      "off_peak_weekends": {
-        "default": "mdi:calendar-weekend"
-      },
-      "unbalanced_load_detection": {
-        "default": "mdi:scale-unbalanced"
       },
       "wifi_hotspot": {
         "default": "mdi:wifi"
       },
       "continue_charging_after_power_loss": {
         "default": "mdi:power-plug-battery"
+      }
+    },
+    "select": {
+      "led_dimming": {
+        "default": "mdi:brightness-6"
+      },
+      "authorization_mode": {
+        "default": "mdi:card-account-details"
+      }
+    },
+    "binary_sensor": {
+      "off_peak_weekends": {
+        "default": "mdi:calendar-weekend"
+      },
+      "unbalanced_load_detection": {
+        "default": "mdi:scale-unbalanced"
       }
     }
   },
