@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- README and `docs/reference.md` say that the *User ID* sensor stores the RFID tag of each session in the recorder history once enabled, and how to exclude it.
+
 ## [2.3.0] - 2026-12-17 - Start and stop charging on the Unite
 
 ### Added

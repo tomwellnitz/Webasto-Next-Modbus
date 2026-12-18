@@ -16,6 +16,8 @@ A community project, not affiliated with Webasto, Ampure or Home Assistant.
 - Optional extras through the wallbox web interface: free charging, LED settings, restart, and firmware info on a Next.
 - Runs on its own: keeps the wallbox out of fail-safe mode and recovers after power cuts or reboots.
 
+The *User ID* sensor (disabled by default) shows the RFID tag of the last charging session; once enabled, its state is kept in the recorder history. See [privacy](docs/reference.md) before you turn it on.
+
 ## Before you start
 
 - Home Assistant **2026.9** or newer. On older versions, use release [1.4.x](https://github.com/tomwellnitz/Webasto-Next-Modbus/releases) (2026.5 to 2026.8) or 1.1.5.
