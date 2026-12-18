@@ -70,6 +70,19 @@ UNITE_AUTHORIZATION_MODES: Final = {
     "autoStart": "auto_start",  # every vehicle, no card
     "ocppList": "ocpp_list",  # the OCPP backend decides
 }
+# The Unite settings Home Assistant may change over REST (set_unite_setting).
+# Installer settings (current limits, operation mode, unbalanced load
+# detection) and the load management mode stay read-only: a typo or an
+# automation must not change the house connection limits or cut the Modbus
+# control. Everything else, including network fields and secrets, is refused.
+UNITE_WRITABLE_FIELDS: Final = frozenset(
+    {
+        "authorizationMode.mode",
+        "generalSettings.ecoCharge",
+        "ocppConfigurations.continueChargingAfterPowerLoss",
+        "wifiHotspotSettings.enable",
+    }
+)
 UNITE_OPERATION_MODES: Final = {"1": "normal", "2": "peak_off_peak", "3": "tic"}
 UNITE_LOAD_MANAGEMENT_MODES: Final = {
     "Enabled": "master_slave",

@@ -32,32 +32,18 @@ class RestBinarySensorDefinition:
     key: str
     value_fn: Callable[[RestData], bool | None]
     enabled_default: bool = True
-    # The RestData field, when it differs from the key; the entity is added
-    # once the wallbox reports it.
-    field: str | None = None
 
 
-# On/off settings of the Unite (from /api/configuration-fields/), shown
-# read-only. Only off-peak charging starts enabled: it explains why a session
-# does not start. The others, the Wi-Fi hotspot included, start disabled.
+# On/off settings of the Unite (from /api/configuration-fields/) that Home
+# Assistant does not change, so they are read-only and start disabled.
+# Off-peak charging, the Wi-Fi hotspot and continue charging after power loss
+# are switches (switch.py).
 UNITE_REST_BINARY_SENSORS: list[RestBinarySensorDefinition] = [
-    RestBinarySensorDefinition("off_peak_charging", lambda d: d.off_peak_charging),
     RestBinarySensorDefinition(
         "off_peak_weekends", lambda d: d.off_peak_weekends, enabled_default=False
     ),
     RestBinarySensorDefinition(
         "unbalanced_load_detection", lambda d: d.unbalanced_load_detection, enabled_default=False
-    ),
-    RestBinarySensorDefinition(
-        "wifi_hotspot",
-        lambda d: d.wifi_hotspot_enabled,
-        enabled_default=False,
-        field="wifi_hotspot_enabled",
-    ),
-    RestBinarySensorDefinition(
-        "continue_charging_after_power_loss",
-        lambda d: d.continue_charging_after_power_loss,
-        enabled_default=False,
     ),
 ]
 
@@ -91,10 +77,7 @@ async def async_setup_entry(
             entry,
             rest,
             async_add_entities,
-            [
-                (definition.field or definition.key, _factory(definition))
-                for definition in UNITE_REST_BINARY_SENSORS
-            ],
+            [(definition.key, _factory(definition)) for definition in UNITE_REST_BINARY_SENSORS],
         )
 
 

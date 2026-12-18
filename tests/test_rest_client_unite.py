@@ -207,6 +207,63 @@ async def test_next_rejects_lockable_cable() -> None:
     client._update_config.assert_not_awaited()
 
 
+@pytest.mark.parametrize(
+    ("field_key", "value"),
+    [
+        ("authorizationMode.mode", "localList"),
+        ("generalSettings.ecoCharge", "1"),
+        ("ocppConfigurations.continueChargingAfterPowerLoss", "False"),
+        ("wifiHotspotSettings.enable", "true"),
+    ],
+)
+async def test_unite_set_setting_payload(field_key: str, value: str) -> None:
+    client = _unite_client()
+    client._update_config = AsyncMock()  # type: ignore[method-assign]
+
+    await client.set_unite_setting(field_key, value)
+
+    client._update_config.assert_awaited_once_with([{"fieldKey": field_key, "value": value}])
+
+
+@pytest.mark.parametrize(
+    "field_key",
+    [
+        # Installer settings stay read-only (they protect the house connection).
+        "installationSettings.currentLimiterValue",
+        "installationSettings.loadSheddingMinimumCurrent",
+        "installationSettings.unbalancedLoadDetection",
+        "installationSettings.unbalancedLoadDetectionMaxCurrent",
+        "installationSettings.operationMode",
+        # Leaving Modbus TCP could cut the Modbus control.
+        "loadManagement.mode",
+        # Off-peak on weekends is shown, not written.
+        "generalSettings.ecoChargeWeekends",
+        # Network fields and secrets.
+        "wifiHotspotSettings.password",
+        "networkSettings.wifiPassword",
+        "ocppConfigurations.authorizationKey",
+    ],
+)
+async def test_unite_set_setting_refuses_fields_outside_the_allow_list(field_key: str) -> None:
+    client = _unite_client()
+    client._update_config = AsyncMock()  # type: ignore[method-assign]
+
+    with pytest.raises(ValueError, match="cannot be changed"):
+        await client.set_unite_setting(field_key, "1")
+
+    client._update_config.assert_not_awaited()
+
+
+async def test_next_rejects_unite_settings() -> None:
+    client = _next_client()
+    client._update_config = AsyncMock()  # type: ignore[method-assign]
+
+    with pytest.raises(RestClientError):
+        await client.set_unite_setting("generalSettings.ecoCharge", "1")
+
+    client._update_config.assert_not_awaited()
+
+
 async def test_unite_set_free_charging_tag_payload() -> None:
     client = _unite_client()
     client._update_config = AsyncMock()  # type: ignore[method-assign]

@@ -319,7 +319,7 @@ async def test_unite_settings_appear_only_when_reported(
     await _setup(hass, entry)
 
     assert hass.states.get("sensor.wallbox_authorization_mode") is None
-    assert hass.states.get("binary_sensor.wallbox_off_peak_charging") is None
+    assert hass.states.get("switch.wallbox_off_peak_charging") is None
 
     # A later poll reports the fields (for example after a firmware update);
     # an unknown value still creates the entity, which shows unknown.
@@ -337,7 +337,7 @@ async def test_unite_settings_appear_only_when_reported(
     await hass.async_block_till_done()
 
     assert hass.states.get("sensor.wallbox_authorization_mode").state == "unknown"
-    assert hass.states.get("binary_sensor.wallbox_off_peak_charging").state == "on"
+    assert hass.states.get("switch.wallbox_off_peak_charging").state == "on"
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
