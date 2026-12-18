@@ -2,9 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Unite settings from the REST API, read-only.** *Authorization mode* is a sensor (RFID list, any RFID card, autostart or the OCPP backend); with *Accept all RFID cards* or *Autostart*, turning free charging off does not keep others from charging. *Off-peak charging* is a binary sensor. Disabled by default: the operation mode, installation current limit, load shedding minimum current, unbalanced load maximum current and load management mode as sensors; off-peak charging on weekends, unbalanced load detection, Wi-Fi hotspot and continue charging after power loss as binary sensors. Home Assistant cannot change these settings ([#190](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/190)).
+
 ### Changed
 
 - README and `docs/reference.md` say that the *User ID* sensor stores the RFID tag of each session in the recorder history once enabled, and how to exclude it.
+
+### Documentation
+
+- **New [`docs/rest-api-unite.md`](docs/rest-api-unite.md)** lists the 133 REST configuration fields of a Unite, with their allowed values and notes on authorization mode, off-peak charging, installation limits and the Wi-Fi hotspot ([#97](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/97)).
 
 ## [2.3.0] - 2026-12-17 - Start and stop charging on the Unite
 

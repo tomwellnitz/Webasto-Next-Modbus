@@ -53,25 +53,38 @@
       'data': dict({
         'active_errors': list([
         ]),
+        'authorization_mode': None,
         'comboard_hw_version': '2',
         'comboard_sw_version': '3.1.27',
+        'continue_charging_after_power_loss': None,
         'error_counter': None,
         'free_charging_enabled': True,
         'free_charging_tag_id': '**REDACTED**',
+        'installation_current_limit': None,
         'ip_address': None,
         'led_brightness': 40,
         'led_dimming_level': None,
+        'load_management_mode': None,
+        'load_shedding_minimum_current': None,
         'lockable_cable': None,
         'mac_address_ethernet': '**REDACTED**',
         'mac_address_wifi': None,
+        'off_peak_charging': None,
+        'off_peak_weekends': None,
+        'operation_mode': None,
         'plug_cycles': None,
         'powerboard_hw_version': '4',
         'powerboard_sw_version': '1.2.3',
         'randomised_delay': None,
+        'reported_fields': list([
+        ]),
         'signal_voltage_l1': None,
         'signal_voltage_l2': None,
         'signal_voltage_l3': None,
         'total_charging_sessions': None,
+        'unbalanced_load_detection': None,
+        'unbalanced_load_max_current': None,
+        'wifi_hotspot_enabled': None,
       }),
       'enabled': True,
       'last_update_success': True,
@@ -143,25 +156,54 @@
     'rest': dict({
       'data': dict({
         'active_errors': None,
+        'authorization_mode': 'local_list',
         'comboard_hw_version': None,
         'comboard_sw_version': None,
+        'continue_charging_after_power_loss': True,
         'error_counter': None,
         'free_charging_enabled': True,
         'free_charging_tag_id': '**REDACTED**',
+        'installation_current_limit': 16,
         'ip_address': None,
         'led_brightness': None,
         'led_dimming_level': 'mid',
+        'load_management_mode': 'modbus_tcp',
+        'load_shedding_minimum_current': 16,
         'lockable_cable': True,
         'mac_address_ethernet': None,
         'mac_address_wifi': None,
+        'off_peak_charging': False,
+        'off_peak_weekends': False,
+        'operation_mode': 'normal',
         'plug_cycles': None,
         'powerboard_hw_version': None,
         'powerboard_sw_version': None,
         'randomised_delay': 600,
+        'reported_fields': list([
+          'authorization_mode',
+          'continue_charging_after_power_loss',
+          'free_charging_enabled',
+          'free_charging_tag_id',
+          'installation_current_limit',
+          'led_dimming_level',
+          'load_management_mode',
+          'load_shedding_minimum_current',
+          'lockable_cable',
+          'off_peak_charging',
+          'off_peak_weekends',
+          'operation_mode',
+          'randomised_delay',
+          'unbalanced_load_detection',
+          'unbalanced_load_max_current',
+          'wifi_hotspot_enabled',
+        ]),
         'signal_voltage_l1': None,
         'signal_voltage_l2': None,
         'signal_voltage_l3': None,
         'total_charging_sessions': None,
+        'unbalanced_load_detection': False,
+        'unbalanced_load_max_current': 16,
+        'wifi_hotspot_enabled': True,
       }),
       'enabled': True,
       'last_update_success': True,
@@ -2818,6 +2860,256 @@
     'state': 'on',
   })
 # ---
+# name: test_entities[unite][binary_sensor.wallbox_continue_charging_after_power_loss-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'binary_sensor.wallbox_continue_charging_after_power_loss',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Continue charging after power loss',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Continue charging after power loss',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'continue_charging_after_power_loss',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-continue_charging_after_power_loss',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][binary_sensor.wallbox_continue_charging_after_power_loss-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Continue charging after power loss',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.wallbox_continue_charging_after_power_loss',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_entities[unite][binary_sensor.wallbox_off_peak_charging-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'binary_sensor.wallbox_off_peak_charging',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Off-peak charging',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Off-peak charging',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'off_peak_charging',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-off_peak_charging',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][binary_sensor.wallbox_off_peak_charging-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Off-peak charging',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.wallbox_off_peak_charging',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_entities[unite][binary_sensor.wallbox_off_peak_charging_on_weekends-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'binary_sensor.wallbox_off_peak_charging_on_weekends',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Off-peak charging on weekends',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Off-peak charging on weekends',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'off_peak_weekends',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-off_peak_weekends',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][binary_sensor.wallbox_off_peak_charging_on_weekends-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Off-peak charging on weekends',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.wallbox_off_peak_charging_on_weekends',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_entities[unite][binary_sensor.wallbox_unbalanced_load_detection-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'binary_sensor.wallbox_unbalanced_load_detection',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Unbalanced load detection',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Unbalanced load detection',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'unbalanced_load_detection',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-unbalanced_load_detection',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][binary_sensor.wallbox_unbalanced_load_detection-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Unbalanced load detection',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.wallbox_unbalanced_load_detection',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_entities[unite][binary_sensor.wallbox_wi_fi_hotspot-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'binary_sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'binary_sensor.wallbox_wi_fi_hotspot',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Wi-Fi hotspot',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Wi-Fi hotspot',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'wifi_hotspot',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-wifi_hotspot',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][binary_sensor.wallbox_wi_fi_hotspot-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Wi-Fi hotspot',
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.wallbox_wi_fi_hotspot',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
 # name: test_entities[unite][button.wallbox_restart_wallbox-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
@@ -3490,6 +3782,70 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': '0',
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_authorization_mode-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'local_list',
+        'accept_all',
+        'auto_start',
+        'ocpp_list',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.wallbox_authorization_mode',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Authorization mode',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.ENUM: 'enum'>,
+    'original_icon': None,
+    'original_name': 'Authorization mode',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'authorization_mode',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-authorization_mode',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_authorization_mode-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Authorization mode',
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'local_list',
+        'accept_all',
+        'auto_start',
+        'ocpp_list',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_authorization_mode',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'local_list',
   })
 # ---
 # name: test_entities[unite][sensor.wallbox_cable_max_current-entry]
@@ -4482,6 +4838,178 @@
     'state': 'running',
   })
 # ---
+# name: test_entities[unite][sensor.wallbox_installation_current_limit-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_installation_current_limit',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Installation current limit',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.CURRENT: 'current'>,
+    'original_icon': None,
+    'original_name': 'Installation current limit',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'installation_current_limit',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-installation_current_limit',
+    'unit_of_measurement': <UnitOfElectricCurrent.AMPERE: 'A'>,
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_installation_current_limit-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'current',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Installation current limit',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfElectricCurrent.AMPERE: 'A'>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_installation_current_limit',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '16',
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_load_management_mode-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'master_slave',
+        'modbus_tcp',
+        'disabled',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_load_management_mode',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Load management mode',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.ENUM: 'enum'>,
+    'original_icon': None,
+    'original_name': 'Load management mode',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'load_management_mode',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-load_management_mode',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_load_management_mode-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Load management mode',
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'master_slave',
+        'modbus_tcp',
+        'disabled',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_load_management_mode',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'modbus_tcp',
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_load_shedding_minimum_current-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_load_shedding_minimum_current',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Load shedding minimum current',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.CURRENT: 'current'>,
+    'original_icon': None,
+    'original_name': 'Load shedding minimum current',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'load_shedding_minimum_current',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-load_shedding_minimum_current',
+    'unit_of_measurement': <UnitOfElectricCurrent.AMPERE: 'A'>,
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_load_shedding_minimum_current-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'current',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Load shedding minimum current',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfElectricCurrent.AMPERE: 'A'>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_load_shedding_minimum_current',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '16',
+  })
+# ---
 # name: test_entities[unite][sensor.wallbox_max_current-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
@@ -4600,6 +5128,68 @@
     'state': 'single_phase',
   })
 # ---
+# name: test_entities[unite][sensor.wallbox_operation_mode-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'normal',
+        'peak_off_peak',
+        'tic',
+      ]),
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_operation_mode',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Operation mode',
+    'options': dict({
+    }),
+    'original_device_class': <SensorDeviceClass.ENUM: 'enum'>,
+    'original_icon': None,
+    'original_name': 'Operation mode',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'operation_mode',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-operation_mode',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_operation_mode-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'enum',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Operation mode',
+      <SensorEntityCapabilityAttribute.OPTIONS: 'options'>: list([
+        'normal',
+        'peak_off_peak',
+        'tic',
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_operation_mode',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'normal',
+  })
+# ---
 # name: test_entities[unite][sensor.wallbox_start_time_hhmmss-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
@@ -4648,6 +5238,61 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': '00:00:00',
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_unbalanced_load_max_current-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': None,
+    'device_class': None,
+    'device_id': <DeviceEntry identifiers=[('webasto_next_modbus', '01JWEBASTOSNAPSHOTENTRY000')]>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': <EntityCategory.DIAGNOSTIC: 'diagnostic'>,
+    'entity_id': 'sensor.wallbox_unbalanced_load_max_current',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Unbalanced load max current',
+    'options': dict({
+      'sensor': dict({
+        'suggested_display_precision': 2,
+      }),
+    }),
+    'original_device_class': <SensorDeviceClass.CURRENT: 'current'>,
+    'original_icon': None,
+    'original_name': 'Unbalanced load max current',
+    'platform': 'webasto_next_modbus',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'unbalanced_load_max_current',
+    'unique_id': '01JWEBASTOSNAPSHOTENTRY000-rest-unbalanced_load_max_current',
+    'unit_of_measurement': <UnitOfElectricCurrent.AMPERE: 'A'>,
+  })
+# ---
+# name: test_entities[unite][sensor.wallbox_unbalanced_load_max_current-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'current',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Unbalanced load max current',
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: <UnitOfElectricCurrent.AMPERE: 'A'>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.wallbox_unbalanced_load_max_current',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '16',
   })
 # ---
 # name: test_entities[unite][sensor.wallbox_voltage_l1-entry]

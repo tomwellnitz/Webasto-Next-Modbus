@@ -61,6 +61,22 @@ UNITE_LED_DIMMING_API_TO_OPTION: Final = {
 }
 UNITE_RANDOMISED_DELAY_MAX: Final = 1800  # seconds
 
+# Read-only Unite settings from /api/configuration-fields/, mapped from the
+# wallbox value to the Home Assistant state (lowercase slugs for enum sensors).
+# An unknown value becomes None (unknown) instead of a wrong state.
+UNITE_AUTHORIZATION_MODES: Final = {
+    "localList": "local_list",  # RFID cards on the wallbox's list
+    "acceptAll": "accept_all",  # any RFID card
+    "autoStart": "auto_start",  # every vehicle, no card
+    "ocppList": "ocpp_list",  # the OCPP backend decides
+}
+UNITE_OPERATION_MODES: Final = {"1": "normal", "2": "peak_off_peak", "3": "tic"}
+UNITE_LOAD_MANAGEMENT_MODES: Final = {
+    "Enabled": "master_slave",
+    "Modbus": "modbus_tcp",
+    "Disabled": "disabled",
+}
+
 VARIANT_11_KW: Final = "11kw"
 VARIANT_22_KW: Final = "22kw"
 DEFAULT_VARIANT: Final = VARIANT_22_KW

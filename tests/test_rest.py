@@ -304,6 +304,45 @@ async def test_unite_cable_locking_only_when_reported_and_disabled(
     await hass.async_block_till_done()
 
 
+async def test_unite_settings_appear_only_when_reported(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, wallbox: VirtualWallboxState
+) -> None:
+    """Older firmware without a field gets no entity that stays unknown for good."""
+
+    entry = make_config_entry(options={**REST_OPTIONS, CONF_MODEL: MODEL_UNITE}, model=MODEL_UNITE)
+    aioclient_mock.post(f"{BASE}/login", json={"access_token": "t"}, headers=JSON)
+    aioclient_mock.get(
+        f"{BASE}/configuration-fields/",
+        json=[{"fieldKey": "ocppConfigurations.freeModeActive", "value": "TRUE"}],
+        headers=JSON,
+    )
+    await _setup(hass, entry)
+
+    assert hass.states.get("sensor.wallbox_authorization_mode") is None
+    assert hass.states.get("binary_sensor.wallbox_off_peak_charging") is None
+
+    # A later poll reports the fields (for example after a firmware update);
+    # an unknown value still creates the entity, which shows unknown.
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(
+        f"{BASE}/configuration-fields/",
+        json=[
+            {"fieldKey": "ocppConfigurations.freeModeActive", "value": "TRUE"},
+            {"fieldKey": "authorizationMode.mode", "value": "somethingNew"},
+            {"fieldKey": "generalSettings.ecoCharge", "value": 1},
+        ],
+        headers=JSON,
+    )
+    await entry.runtime_data.rest_coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    assert hass.states.get("sensor.wallbox_authorization_mode").state == "unknown"
+    assert hass.states.get("binary_sensor.wallbox_off_peak_charging").state == "on"
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
 async def test_restart_is_sent_once_and_disconnect_counts_as_success(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, rest_entry: MockConfigEntry
 ) -> None:
