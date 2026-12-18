@@ -17,7 +17,10 @@ import aiohttp
 from .const import (
     MODEL_NEXT,
     MODEL_UNITE,
+    UNITE_AUTHORIZATION_MODES,
     UNITE_LED_DIMMING_LEVELS,
+    UNITE_LOAD_MANAGEMENT_MODES,
+    UNITE_OPERATION_MODES,
     UNITE_RANDOMISED_DELAY_MAX,
 )
 
@@ -112,6 +115,20 @@ class RestData:
     led_dimming_level: str | None = None
     randomised_delay: int | None = None
     lockable_cable: bool | None = None
+    authorization_mode: str | None = None
+    operation_mode: str | None = None
+    off_peak_charging: bool | None = None
+    off_peak_weekends: bool | None = None
+    installation_current_limit: int | None = None
+    load_shedding_minimum_current: int | None = None
+    unbalanced_load_detection: bool | None = None
+    unbalanced_load_max_current: int | None = None
+    load_management_mode: str | None = None
+    wifi_hotspot_enabled: bool | None = None
+    continue_charging_after_power_loss: bool | None = None
+    # Unite: the names of the fields above that the wallbox reported (older
+    # firmware may not report all of them). Names only, no values.
+    reported_fields: tuple[str, ...] = ()
 
 
 def _expect_list(result: Any, path: str) -> list[Any]:
@@ -685,21 +702,65 @@ class RestClient:
         await self._post("/configuration-updates", json=updates)
 
     def _parse_unite_fields(self, fields: list[dict[str, Any]], values: dict[str, Any]) -> None:
-        """Parse the Unite's flat configuration fields into values dict."""
-        for field in fields:
-            key = field.get("fieldKey", "")
-            value = field.get("value")
+        """Parse the Unite's flat configuration fields into values dict.
 
-            if key == "ocppConfigurations.freeModeActive":
-                values["free_charging_enabled"] = self._parse_bool(value)
-            elif key == "ocppConfigurations.freeModeRfid":
-                values["free_charging_tag_id"] = value
-            elif key == "generalSettings.ledDimmingLevel":
-                values["led_dimming_level"] = value if value in UNITE_LED_DIMMING_LEVELS else None
-            elif key == "generalSettings.randomisedDelayMaximumDuration":
-                values["randomised_delay"] = self._safe_int(value)
-            elif key == "installationSettings.lockableCable":
-                values["lockable_cable"] = self._parse_bool(value)
+        The endpoint also returns secrets (Wi-Fi, hotspot and APN passwords,
+        the OCPP authorization key, the RFID list): only the fields below are
+        kept, so none of them reaches entities or diagnostics.
+        """
+        parsers: dict[str, tuple[str, Callable[[Any], Any]]] = {
+            "ocppConfigurations.freeModeActive": ("free_charging_enabled", self._parse_bool),
+            "ocppConfigurations.freeModeRfid": ("free_charging_tag_id", lambda v: v),
+            "generalSettings.ledDimmingLevel": (
+                "led_dimming_level",
+                lambda v: v if v in UNITE_LED_DIMMING_LEVELS else None,
+            ),
+            "generalSettings.randomisedDelayMaximumDuration": ("randomised_delay", self._safe_int),
+            "installationSettings.lockableCable": ("lockable_cable", self._parse_bool),
+            "authorizationMode.mode": (
+                "authorization_mode",
+                lambda v: UNITE_AUTHORIZATION_MODES.get(str(v)),
+            ),
+            "installationSettings.operationMode": (
+                "operation_mode",
+                lambda v: UNITE_OPERATION_MODES.get(str(v)),
+            ),
+            "generalSettings.ecoCharge": ("off_peak_charging", self._parse_bool),
+            "generalSettings.ecoChargeWeekends": ("off_peak_weekends", self._parse_bool),
+            "installationSettings.currentLimiterValue": (
+                "installation_current_limit",
+                self._safe_int,
+            ),
+            "installationSettings.loadSheddingMinimumCurrent": (
+                "load_shedding_minimum_current",
+                self._safe_int,
+            ),
+            "installationSettings.unbalancedLoadDetection": (
+                "unbalanced_load_detection",
+                self._parse_bool,
+            ),
+            "installationSettings.unbalancedLoadDetectionMaxCurrent": (
+                "unbalanced_load_max_current",
+                self._safe_int,
+            ),
+            "dlmSettings.dlmMode": (
+                "load_management_mode",
+                lambda v: UNITE_LOAD_MANAGEMENT_MODES.get(str(v)),
+            ),
+            "wifiHotspotSettings.enable": ("wifi_hotspot_enabled", self._parse_bool),
+            "ocppConfigurations.continueChargingAfterPowerLoss": (
+                "continue_charging_after_power_loss",
+                self._parse_bool,
+            ),
+        }
+        reported: set[str] = set()
+        for field in fields:
+            parser = parsers.get(field.get("fieldKey", ""))
+            if parser is not None:
+                name, parse = parser
+                values[name] = parse(field.get("value"))
+                reported.add(name)
+        values["reported_fields"] = tuple(sorted(reported))
 
     @staticmethod
     def _parse_bool(value: Any) -> bool | None:

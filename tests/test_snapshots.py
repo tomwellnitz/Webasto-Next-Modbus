@@ -94,6 +94,21 @@ def _mock_unite_api(aioclient_mock: AiohttpClientMocker) -> None:
             {"fieldKey": "generalSettings.ledDimmingLevel", "value": "mid"},
             {"fieldKey": "generalSettings.randomisedDelayMaximumDuration", "value": "600"},
             {"fieldKey": "installationSettings.lockableCable", "value": "1"},
+            # Value types as a Unite sends them (strings, numbers, "TRUE"/"true").
+            {"fieldKey": "authorizationMode.mode", "value": "localList"},
+            {"fieldKey": "installationSettings.operationMode", "value": 1},
+            {"fieldKey": "generalSettings.ecoCharge", "value": 0},
+            {"fieldKey": "generalSettings.ecoChargeWeekends", "value": 0},
+            {"fieldKey": "installationSettings.currentLimiterValue", "value": 16},
+            {"fieldKey": "installationSettings.loadSheddingMinimumCurrent", "value": 16},
+            {"fieldKey": "installationSettings.unbalancedLoadDetection", "value": 0},
+            {"fieldKey": "installationSettings.unbalancedLoadDetectionMaxCurrent", "value": 16},
+            {"fieldKey": "dlmSettings.dlmMode", "value": "Modbus"},
+            {"fieldKey": "wifiHotspotSettings.enable", "value": "true"},
+            {"fieldKey": "ocppConfigurations.continueChargingAfterPowerLoss", "value": "True"},
+            # Secrets the endpoint also returns: must not reach diagnostics.
+            {"fieldKey": "wifiSettings.password", "value": "wifi-secret"},
+            {"fieldKey": "ocppConfigurations.authorizationKey", "value": "ocpp-secret"},
         ],
         headers=JSON,
     )

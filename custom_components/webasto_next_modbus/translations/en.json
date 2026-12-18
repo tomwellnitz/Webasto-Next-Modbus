@@ -86,6 +86,21 @@
       },
       "charging": {
         "name": "Charging"
+      },
+      "off_peak_charging": {
+        "name": "Off-peak charging"
+      },
+      "off_peak_weekends": {
+        "name": "Off-peak charging on weekends"
+      },
+      "unbalanced_load_detection": {
+        "name": "Unbalanced load detection"
+      },
+      "wifi_hotspot": {
+        "name": "Wi-Fi hotspot"
+      },
+      "continue_charging_after_power_loss": {
+        "name": "Continue charging after power loss"
       }
     },
     "sensor": {
@@ -258,6 +273,40 @@
         "name": "Active Errors",
         "state": {
           "ok": "No Error"
+        }
+      },
+      "authorization_mode": {
+        "name": "Authorization mode",
+        "state": {
+          "local_list": "RFID local list",
+          "accept_all": "Accept all RFID cards",
+          "auto_start": "Autostart",
+          "ocpp_list": "OCPP backend"
+        }
+      },
+      "operation_mode": {
+        "name": "Operation mode",
+        "state": {
+          "normal": "Normal",
+          "peak_off_peak": "Peak / off-peak",
+          "tic": "TIC"
+        }
+      },
+      "installation_current_limit": {
+        "name": "Installation current limit"
+      },
+      "load_shedding_minimum_current": {
+        "name": "Load shedding minimum current"
+      },
+      "unbalanced_load_max_current": {
+        "name": "Unbalanced load max current"
+      },
+      "load_management_mode": {
+        "name": "Load management mode",
+        "state": {
+          "master_slave": "Master/slave",
+          "modbus_tcp": "Modbus TCP",
+          "disabled": "Disabled"
         }
       },
       "applied_current_limit_a": {

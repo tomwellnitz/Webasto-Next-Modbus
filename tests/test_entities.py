@@ -825,3 +825,56 @@ async def test_unite_number_of_phases_tracks_phase_switch_register() -> None:
     register = next(r for r in get_sensor_registers(MODEL_UNITE) if r.key == "number_of_phases")
     assert register.address == 405
     assert register.register_type == "holding"
+
+
+def test_unite_settings_are_read_only_entities() -> None:
+    """Installer settings and authorization mode are sensors, on/off settings binary sensors."""
+
+    from custom_components.webasto_next_modbus.binary_sensor import (
+        UNITE_REST_BINARY_SENSORS,
+        WebastoRestBinarySensor,
+    )
+    from custom_components.webasto_next_modbus.rest_client import RestData
+    from custom_components.webasto_next_modbus.sensor import (
+        UNITE_REST_SENSORS,
+        WebastoRestSensor,
+    )
+
+    data = RestData(
+        authorization_mode="ocpp_list",
+        installation_current_limit=16,
+        off_peak_charging=True,
+        wifi_hotspot_enabled=None,
+    )
+    rest = _DummyRestCoordinator(data)
+
+    sensors = {
+        d.key: WebastoRestSensor(rest, "192.0.2.60", d, DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+        for d in UNITE_REST_SENSORS
+    }
+    authorization = sensors["authorization_mode"]
+    assert authorization.native_value == "ocpp_list"
+    assert authorization.options == ["local_list", "accept_all", "auto_start", "ocpp_list"]
+    # Shown on dashboards, enabled by default.
+    assert authorization.entity_category is None
+    assert authorization.entity_registry_enabled_default is True
+    assert sensors["installation_current_limit"].native_value == 16
+    for key in (
+        "operation_mode",
+        "installation_current_limit",
+        "load_shedding_minimum_current",
+        "unbalanced_load_max_current",
+        "load_management_mode",
+    ):
+        assert sensors[key].entity_registry_enabled_default is False, key
+    # Not reported: unknown, not a wrong state.
+    assert sensors["operation_mode"].native_value is None
+
+    binary = {
+        d.key: WebastoRestBinarySensor(rest, "192.0.2.60", d, DEVICE_NAME, "Unite")  # type: ignore[arg-type]
+        for d in UNITE_REST_BINARY_SENSORS
+    }
+    assert binary["off_peak_charging"].is_on is True
+    assert binary["off_peak_charging"].entity_registry_enabled_default is True
+    assert binary["wifi_hotspot"].is_on is None
+    assert binary["wifi_hotspot"].entity_registry_enabled_default is False

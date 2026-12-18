@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from typing import Any, Final
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
+from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
@@ -152,3 +157,35 @@ class WebastoRestEntity(CoordinatorEntity[WebastoRestCoordinator]):
     def available(self) -> bool:
         """Available while the last REST poll succeeded and data exists."""
         return super().available and self.coordinator.data is not None
+
+
+def add_rest_entities_when_reported(
+    entry: ConfigEntry,
+    rest: WebastoRestCoordinator,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    candidates: Sequence[tuple[str, Callable[[], Entity]]],
+) -> None:
+    """Add each REST entity once the wallbox reports its field.
+
+    ``candidates`` pairs a ``RestData`` field name with a factory for its
+    entity. The REST data arrives after setup, and older firmware may not
+    report every field: an entity for a field that never comes would stay
+    unknown for good, so it is not added.
+    """
+
+    pending = list(candidates)
+
+    @callback
+    def _add_reported() -> None:
+        data = rest.data
+        if data is None or not pending:
+            return
+        ready = [candidate for candidate in pending if candidate[0] in data.reported_fields]
+        if not ready:
+            return
+        for candidate in ready:
+            pending.remove(candidate)
+        async_add_entities([factory() for _, factory in ready])
+
+    entry.async_on_unload(rest.async_add_listener(_add_reported))
+    _add_reported()

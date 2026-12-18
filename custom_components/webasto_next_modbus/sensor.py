@@ -9,15 +9,25 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
-from homeassistant.const import EntityCategory, UnitOfElectricPotential
+from homeassistant.const import EntityCategory, UnitOfElectricCurrent, UnitOfElectricPotential
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from . import WebastoConfigEntry
-from .const import MODEL_NEXT, RegisterDefinition, get_sensor_registers, rest_host
+from .const import (
+    MODEL_NEXT,
+    MODEL_UNITE,
+    UNITE_AUTHORIZATION_MODES,
+    UNITE_LOAD_MANAGEMENT_MODES,
+    UNITE_OPERATION_MODES,
+    RegisterDefinition,
+    get_sensor_registers,
+    rest_host,
+)
 from .coordinator import WebastoDataCoordinator
-from .entity import WebastoRegisterEntity, WebastoRestEntity
+from .entity import WebastoRegisterEntity, WebastoRestEntity, add_rest_entities_when_reported
 from .hub import ModbusBridge
 from .rest_client import RestData
 from .rest_coordinator import WebastoRestCoordinator
@@ -37,6 +47,8 @@ class RestSensorDefinition:
     entity_category: str | None = "diagnostic"
     translation_key: str | None = None
     entity_registry_enabled_default: bool = True
+    # Enum sensors: the possible states (also the translation state keys).
+    options: tuple[str, ...] | None = None
 
 
 REST_SENSORS: list[RestSensorDefinition] = [
@@ -96,6 +108,60 @@ REST_SENSORS: list[RestSensorDefinition] = [
 ]
 
 
+# Settings of the Unite (from /api/configuration-fields/), shown read-only.
+# The installer settings stay read-only on purpose: a typo or an automation
+# must never raise the installation current limit, which protects the house
+# connection. Leaving Modbus TCP as the load management mode can cut the
+# Modbus control this integration relies on.
+UNITE_REST_SENSORS: list[RestSensorDefinition] = [
+    RestSensorDefinition(
+        # Who can start a session. Not diagnostic, so it can show on a
+        # dashboard: with accept_all or auto_start, turning free charging off
+        # does not keep others from charging.
+        key="authorization_mode",
+        value_fn=lambda d: d.authorization_mode,
+        device_class="enum",
+        options=tuple(UNITE_AUTHORIZATION_MODES.values()),
+        entity_category=None,
+    ),
+    RestSensorDefinition(
+        key="operation_mode",
+        value_fn=lambda d: d.operation_mode,
+        device_class="enum",
+        options=tuple(UNITE_OPERATION_MODES.values()),
+        entity_registry_enabled_default=False,
+    ),
+    RestSensorDefinition(
+        key="installation_current_limit",
+        value_fn=lambda d: d.installation_current_limit,
+        device_class="current",
+        unit=UnitOfElectricCurrent.AMPERE,
+        entity_registry_enabled_default=False,
+    ),
+    RestSensorDefinition(
+        key="load_shedding_minimum_current",
+        value_fn=lambda d: d.load_shedding_minimum_current,
+        device_class="current",
+        unit=UnitOfElectricCurrent.AMPERE,
+        entity_registry_enabled_default=False,
+    ),
+    RestSensorDefinition(
+        key="unbalanced_load_max_current",
+        value_fn=lambda d: d.unbalanced_load_max_current,
+        device_class="current",
+        unit=UnitOfElectricCurrent.AMPERE,
+        entity_registry_enabled_default=False,
+    ),
+    RestSensorDefinition(
+        key="load_management_mode",
+        value_fn=lambda d: d.load_management_mode,
+        device_class="enum",
+        options=tuple(UNITE_LOAD_MANAGEMENT_MODES.values()),
+        entity_registry_enabled_default=False,
+    ),
+]
+
+
 PARALLEL_UPDATES = 0
 
 
@@ -122,9 +188,9 @@ async def async_setup_entry(
         for definition in get_sensor_registers(runtime.model)
     ]
 
-    # The diagnostic REST sensors only exist on the Next; the Unite's REST API
-    # has no equivalent fields.
-    if (rest := runtime.rest_coordinator) is not None and runtime.model == MODEL_NEXT:
+    # The Next and the Unite serve different REST fields.
+    rest = runtime.rest_coordinator
+    if rest is not None and runtime.model == MODEL_NEXT:
         entities.extend(
             WebastoRestSensor(
                 rest,
@@ -137,6 +203,22 @@ async def async_setup_entry(
         )
 
     async_add_entities(entities)
+
+    # The Unite's settings: each sensor once the wallbox reports its field.
+    if rest is not None and runtime.model == MODEL_UNITE:
+        model_name = runtime.coordinator.device_model_name
+
+        def _factory(definition: RestSensorDefinition) -> Callable[[], Entity]:
+            return lambda: WebastoRestSensor(
+                rest, host, definition, runtime.device_name, model_name
+            )
+
+        add_rest_entities_when_reported(
+            entry,
+            rest,
+            async_add_entities,
+            [(definition.key, _factory(definition)) for definition in UNITE_REST_SENSORS],
+        )
 
 
 class WebastoSensor(WebastoRegisterEntity, SensorEntity):
@@ -254,6 +336,8 @@ class WebastoRestSensor(WebastoRestEntity, SensorEntity):
                 self._attr_entity_category = EntityCategory(definition.entity_category)
         if definition.translation_key:
             self._attr_translation_key = definition.translation_key
+        if definition.options:
+            self._attr_options = list(definition.options)
         self._attr_entity_registry_enabled_default = definition.entity_registry_enabled_default
 
         self._update_value()

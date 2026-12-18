@@ -53,6 +53,21 @@
       },
       "charging": {
         "name": "Lädt"
+      },
+      "off_peak_charging": {
+        "name": "Niedertarif-Laden"
+      },
+      "off_peak_weekends": {
+        "name": "Niedertarif-Laden am Wochenende"
+      },
+      "unbalanced_load_detection": {
+        "name": "Schieflasterkennung"
+      },
+      "wifi_hotspot": {
+        "name": "WLAN-Hotspot"
+      },
+      "continue_charging_after_power_loss": {
+        "name": "Laden nach Stromausfall fortsetzen"
       }
     },
     "sensor": {
@@ -225,6 +240,40 @@
         "name": "Aktive Fehler",
         "state": {
           "ok": "Keine Fehler"
+        }
+      },
+      "authorization_mode": {
+        "name": "Autorisierungsmodus",
+        "state": {
+          "local_list": "Lokale RFID-Liste",
+          "accept_all": "Alle RFID-Karten akzeptieren",
+          "auto_start": "Autostart",
+          "ocpp_list": "OCPP-Backend"
+        }
+      },
+      "operation_mode": {
+        "name": "Betriebsmodus",
+        "state": {
+          "normal": "Normal",
+          "peak_off_peak": "Hochtarif / Niedertarif",
+          "tic": "TIC"
+        }
+      },
+      "installation_current_limit": {
+        "name": "Installations-Stromgrenze"
+      },
+      "load_shedding_minimum_current": {
+        "name": "Mindeststrom bei Lastabwurf"
+      },
+      "unbalanced_load_max_current": {
+        "name": "Max. Strom bei Schieflast"
+      },
+      "load_management_mode": {
+        "name": "Lastmanagement-Modus",
+        "state": {
+          "master_slave": "Master/Slave",
+          "modbus_tcp": "Modbus TCP",
+          "disabled": "Deaktiviert"
         }
       },
       "applied_current_limit_a": {

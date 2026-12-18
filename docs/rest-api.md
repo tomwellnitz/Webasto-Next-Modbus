@@ -6,6 +6,8 @@
 
 This document describes the REST API exposed by the Webasto Next and Ampure Unite wallbox web interface. The API is used by the React-based web interface and can be accessed programmatically.
 
+The endpoints below are the Next's. The Unite serves its configuration from one flat endpoint; its fields are listed in [`rest-api-unite.md`](rest-api-unite.md).
+
 ## Overview
 
 | Property | Value |
