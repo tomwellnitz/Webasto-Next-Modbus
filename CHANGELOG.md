@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Applied current limit sensor on the Unite** (diagnostic). It shows the charging current limit (register 5004) that the wallbox reports at each poll, as evcc and unite_ev_charger read it, also when the wallbox changes it by itself (for example 6 A after a 0 A write without a session, or the fail-safe current after a keep-alive gap). The *Charging current limit* number is unchanged and keeps showing the last value that was set. The Next is unchanged.
+
 ### Changed
 
 - README and `docs/reference.md` say that the *User ID* sensor stores the RFID tag of each session in the recorder history once enabled, and how to exclude it.

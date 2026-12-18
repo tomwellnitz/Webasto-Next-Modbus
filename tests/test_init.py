@@ -466,3 +466,55 @@ async def test_only_stale_devices_can_be_removed(
 
     assert not await async_remove_config_entry_device(hass, loaded_entry, current)
     assert await async_remove_config_entry_device(hass, loaded_entry, stale)
+
+
+async def test_unite_shows_the_applied_current_limit(hass: HomeAssistant) -> None:
+    """A diagnostic sensor shows 5004 as the wallbox reports it; the number keeps the write."""
+
+    from virtual_wallbox.simulator import Scenario, register_virtual_wallbox
+
+    scenario = Scenario(
+        unit_id=HA_UNIT_ID,
+        model=MODEL_UNITE,
+        values={"charge_point_state": 0, "set_current_a": 10},
+    )
+    with register_virtual_wallbox(host=HA_HOST, port=HA_PORT, scenario=scenario) as state:
+        entry = make_config_entry(model=MODEL_UNITE)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        await hass.services.async_call(
+            "number",
+            "set_value",
+            {"entity_id": "number.wallbox_charging_current_limit", "value": 16},
+            blocking=True,
+        )
+        coordinator = entry.runtime_data.coordinator
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+        assert float(hass.states.get("sensor.wallbox_applied_current_limit").state) == 16
+
+        # The wallbox changes the limit by itself (6 A for 0 A without a session).
+        state.write_register(5004, 6)
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+        assert float(hass.states.get("sensor.wallbox_applied_current_limit").state) == 6
+        # The number still shows what was set, so automations that compare
+        # their target with it do not write again.
+        assert float(hass.states.get("number.wallbox_charging_current_limit").state) == 16
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+async def test_next_does_not_poll_the_current_limit() -> None:
+    from custom_components.webasto_next_modbus.const import get_readable_registers
+
+    next_keys = {r.key for r in get_readable_registers(MODEL_NEXT)}
+    unite_keys = {r.key for r in get_readable_registers(MODEL_UNITE)}
+    assert "applied_current_limit_a" not in next_keys
+    assert "applied_current_limit_a" in unite_keys
+    # The number stays write-only on both models.
+    assert "set_current_a" not in next_keys | unite_keys

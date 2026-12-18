@@ -259,6 +259,9 @@
         "state": {
           "ok": "No Error"
         }
+      },
+      "applied_current_limit_a": {
+        "name": "Applied current limit"
       }
     },
     "text": {
