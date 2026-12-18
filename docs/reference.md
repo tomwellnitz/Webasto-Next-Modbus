@@ -27,6 +27,8 @@ The Unite has no start/stop command. Turn on the *Charging control* option (Conf
 
 Some niche entities start **disabled** and can be enabled on the device page: the EVSE, cable and EV current-limit diagnostics, session start and end time, the RFID tag of the last session and the *Send keep-alive* button. A fault code or state the vendor has not documented shows as *unknown*.
 
+**Privacy:** the *User ID* sensor shows the RFID tag of the last charging session. Once you enable it, Home Assistant stores its state in the recorder, so the tags of past sessions stay in the history. If you don't want that, leave the sensor disabled or [exclude it from the recorder](https://www.home-assistant.io/integrations/recorder/#configure-filter).
+
 ### Over the REST API (when enabled)
 
 | Platform | Next | Unite |
