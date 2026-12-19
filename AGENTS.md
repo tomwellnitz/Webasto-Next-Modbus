@@ -28,7 +28,7 @@ uv run pytest tests/test_snapshots.py --snapshot-update   # after intended entit
   - `brand/`: icon and logo for the Marketplace. `quality_scale.yaml`: keep it truthful.
 - `virtual_wallbox/`: simulator (in-process unit for tests, TCP server on tmodbus for development).
 - `blueprints/automation/webasto_next_modbus/`: shipped blueprints (`homeassistant: min_version` must match `hacs.json`).
-- `scripts/`: `check.sh`, `ha-smoke.sh`.
+- `scripts/`: `check.sh`, `ha-smoke.sh`, `watch-repo.sh` (maintainer: new GitHub activity).
 
 ## Next vs. Unite
 
@@ -76,7 +76,16 @@ The model (`MODEL_NEXT` / `MODEL_UNITE`, chosen in the config flow) changes the 
 - **No AI attribution anywhere on GitHub** (commits, PRs, issues, comments, reviews): no `Co-Authored-By` trailers, no session links, no "Generated with" footers. `.claude/settings.json` enforces this for Claude Code.
 - Branch names: `<type>/<short-kebab-description>`, type one of `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`. In cloud sessions, create such a branch before the first push.
 - User-visible changes get a CHANGELOG entry under `[Unreleased]`. Release steps are in `docs/development.md`.
-- To assess an issue or a PR (scope, claims, what the change still needs), follow `.claude/skills/triage/SKILL.md`. Draft replies; post only when the maintainer says so.
+
+### Maintainer workflows
+
+Use these without being asked; the maintainer does not keep track of them.
+
+- **New issue or PR, or a new push to one:** assess it with the `triage` skill (it runs `/code-review` at the right level). Draft replies; post only when the maintainer says so.
+- **The maintainer approves a merge:** follow the `merge-pr` skill (credit, fork push, run approvals, squash merge, thanks).
+- **Release:** follow the Release Playbook in `docs/development.md`. Bundle merged PRs into one release instead of releasing each one, and keep any hold you promised a contributor.
+- **While a session works on contributor PRs:** run `./scripts/watch-repo.sh` with the Monitor tool (30 minutes, re-arm on expiry) and check each event right away. Stop re-arming after an hour without events or without an answer from the maintainer, and say so.
+- **After editing `AGENTS.md` or a skill, or when a new Claude model ships:** run `/claude-api prompt-audit`.
 
 ## Testing
 
