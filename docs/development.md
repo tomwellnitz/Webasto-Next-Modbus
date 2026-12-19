@@ -96,7 +96,7 @@ Unlike the pytest suite it needs no `pytest-homeassistant` release for the targe
 1. **Update Version**:
 
    - Bump `version` in `custom_components/webasto_next_modbus/manifest.json`.
-   - Bump `version` in `pyproject.toml` (keep it in sync with the manifest).
+   - Bump `version` in `pyproject.toml` (keep it in sync with the manifest) and run `uv lock`.
    - Move the `## [Unreleased]` section in `CHANGELOG.md` to the new `## [X.Y.Z] - YYYY-MM-DD - Short title` and start a fresh `## [Unreleased]` above it. The release notes are generated from this section, and the title becomes the release name (`vX.Y.Z - Short title`, shown by the Marketplace); a heading without a title stops the release. For a pre-release, give the `## [Unreleased] - Short title` heading the title instead.
 
 1. **Verify**:
@@ -109,6 +109,7 @@ Unlike the pytest suite it needs no `pytest-homeassistant` release for the targe
 
 1. **Tag & Release**:
 
+   - Open the changes as a pull request from `chore/release-X.Y.Z` ("chore: release X.Y.Z"), squash merge it once the checks pass, and tag the merge commit on `main`.
    - Create the tag: `git tag -a vX.Y.Z -m "vX.Y.Z"` and push it: `git push origin vX.Y.Z`.
    - The **Release** workflow runs on the tag. It first checks that the tag matches the `manifest.json` and `pyproject.toml` versions and, for a final release, that `CHANGELOG.md` has a `## [X.Y.Z]` section, and stops otherwise. It then runs `./scripts/check.sh --check`, builds `webasto_next_modbus.zip` (for manual installs; the Marketplace and HACS install from the tagged source), extracts the matching `CHANGELOG.md` section and publishes the GitHub Release.
    - For a pre-release, use a tag with a suffix (e.g. `vX.Y.Z-beta.1`) and keep the plain `X.Y.Z` in `manifest.json` / `pyproject.toml`; the workflow marks it as a GitHub pre-release (the Marketplace offers it only with the repository's **Pre-release** switch on, HACS under "Show beta versions") and pulls notes from the `[Unreleased]` section.

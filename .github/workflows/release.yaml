@@ -124,6 +124,17 @@ jobs:
             found { print }
           ' CHANGELOG.md > RELEASE_NOTES.md
 
+          # Changelog credits link the author's profile; a bare @name in the
+          # release notes mentions them instead, so they get notified.
+          python3 - <<'PY'
+          import pathlib
+          import re
+
+          notes = pathlib.Path("RELEASE_NOTES.md")
+          link = r"\[@([A-Za-z0-9-]+)\]\(https://github\.com/\1\)"
+          notes.write_text(re.sub(link, r"@\1", notes.read_text()))
+          PY
+
           # Fallback for an empty section (e.g. a pre-release without notes)
           if [ ! -s RELEASE_NOTES.md ]; then
             echo "Release $TAG_NAME" > RELEASE_NOTES.md
