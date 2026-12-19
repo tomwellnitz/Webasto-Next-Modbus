@@ -47,6 +47,7 @@ from .const import (
     DEVICE_NAME,
     DOMAIN,
     KEEPALIVE_TRIGGER_VALUE,
+    MANUFACTURER,
     MAX_SCAN_INTERVAL,
     MIN_CHARGING_CURRENT,
     MIN_SCAN_INTERVAL,
@@ -156,6 +157,34 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
+@callback
+def _async_set_default_manufacturer(
+    hass: HomeAssistant, entry: WebastoConfigEntry, device_slug: str, model: str
+) -> None:
+    """Give the device its default manufacturer.
+
+    Entities do not send one, so the brand a Unite reports (read after the
+    first poll) stays when entities are added. On the Unite the default is
+    set only while the device has none, so a restart does not reset the brand.
+    """
+
+    device_registry = dr.async_get(hass)
+    identifiers = {(DOMAIN, device_slug)}
+    device = next(
+        (
+            device
+            for device in dr.async_entries_for_config_entry(device_registry, entry.entry_id)
+            if device.identifiers & identifiers
+        ),
+        None,
+    )
+    if model == MODEL_UNITE and device is not None and device.manufacturer is not None:
+        return
+    device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers=identifiers, manufacturer=MANUFACTURER
+    )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> bool:
     """Set up Webasto Next Modbus from a config entry."""
 
@@ -250,6 +279,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> b
         return entry.async_create_background_task(
             hass, coro, name=f"{DOMAIN} life bit {entry.entry_id}"
         )
+
+    _async_set_default_manufacturer(hass, entry, device_slug, model)
 
     try:
         await coordinator.async_config_entry_first_refresh()

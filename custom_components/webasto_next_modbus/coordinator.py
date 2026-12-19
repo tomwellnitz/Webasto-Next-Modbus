@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -19,6 +21,8 @@ from .const import (
     MODEL,
     MODEL_NEXT,
     SIGNAL_REGISTER_WRITTEN,
+    RegisterDefinition,
+    get_identity_registers,
 )
 from .device_trigger import (
     TRIGGER_CABLE_CONNECTED,
@@ -30,7 +34,13 @@ from .device_trigger import (
     TRIGGER_FAULT_OCCURRED,
     async_fire_device_trigger,
 )
-from .hub import CURRENT_LIMIT_KEY, ModbusBridge, SessionSnapshot, WebastoModbusError
+from .hub import (
+    CURRENT_LIMIT_KEY,
+    ModbusBridge,
+    SessionSnapshot,
+    WebastoModbusDeviceError,
+    WebastoModbusError,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -114,6 +124,12 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.last_failure: datetime | None = None
         self.last_error: str | None = None
         self._issue_id = connection_issue_id(entry_id)
+        # Unite identity (serial number, firmware) is read once, after the
+        # first successful poll; a few tries cover a wallbox that is busy.
+        self._identity_registers = get_identity_registers(model)
+        self._identity_attempts_left = 3 if self._identity_registers else 0
+        self._identity: dict[str, str] = {}
+        self._identity_task: asyncio.Task[None] | None = None
 
         super().__init__(
             hass,
@@ -176,6 +192,8 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._emit_cable_triggers(previous_data, data)
             self._emit_fault_trigger(previous_data, data)
             await self._async_update_charging_hold(data)
+            # After the hold, so its 0 A write never waits behind these reads.
+            self._start_identity_read()
 
             return data
 
@@ -210,6 +228,94 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except WebastoModbusError as err:
             # The next poll tries again; do not fail the data update.
             _LOGGER.warning("Could not update the charging hold: %s", err)
+
+    def _start_identity_read(self) -> None:
+        """Read the identity in the background after a successful poll.
+
+        Never inside the poll: a firmware that stays silent on these
+        registers must not delay the poll or the charging hold after it.
+        """
+
+        if not self._identity_attempts_left or (
+            self._identity_task is not None and not self._identity_task.done()
+        ):
+            return
+        name = f"{DOMAIN} identity {self._device_slug}"
+        if self.config_entry is not None:
+            self._identity_task = self.config_entry.async_create_background_task(
+                self.hass, self._async_read_identity(), name
+            )
+        else:
+            self._identity_task = self.hass.async_create_background_task(
+                self._async_read_identity(), name
+            )
+
+    async def _async_read_identity(self) -> None:
+        """Read the Unite's serial number and firmware for the device page.
+
+        One short attempt per register. A register the wallbox rejects is
+        skipped; a timeout or a lost link ends the round, so a silent
+        firmware costs at most one short request per round.
+        """
+
+        self._identity_attempts_left -= 1
+        done: list[RegisterDefinition] = []
+        try:
+            for register in self._identity_registers:
+                try:
+                    value = await self._bridge.async_read_register_single_attempt(register)
+                except WebastoModbusDeviceError as err:
+                    # The wallbox rejected it: do not ask again.
+                    _LOGGER.debug("Reading %s failed: %s", register.key, err)
+                    done.append(register)
+                    continue
+                except WebastoModbusError as err:
+                    _LOGGER.debug(
+                        "Reading %s failed, trying again after a later poll: %s",
+                        register.key,
+                        err,
+                    )
+                    break
+                done.append(register)
+                if isinstance(value, str) and value.strip():
+                    self._identity[register.key] = value.strip()
+        finally:
+            # A later round asks only for what is still missing, until every
+            # register was read or rejected or the rounds are used up.
+            self._identity_registers = tuple(
+                register for register in self._identity_registers if register not in done
+            )
+            if not self._identity_registers:
+                self._identity_attempts_left = 0
+        self.async_push_identity()
+
+    @callback
+    def async_push_identity(self) -> None:
+        """Write the identity read from the wallbox to the device page.
+
+        Entities do not send a manufacturer (see ``build_device_info``), so
+        entities added later do not reset the brand.
+        """
+
+        if not self._identity or self.config_entry is None:
+            return
+        # Pass only what was read: None would clear a value on the device page.
+        # The model chosen in the config flow stays the model; the wallbox's
+        # own model code goes to the model ID.
+        kwargs: dict[str, str] = {}
+        for key, field in (
+            ("serial_number", "serial_number"),
+            ("firmware_version", "sw_version"),
+            ("brand", "manufacturer"),
+            ("model", "model_id"),
+        ):
+            if key in self._identity:
+                kwargs[field] = self._identity[key]
+        dr.async_get(self.hass).async_get_or_create(
+            config_entry_id=self.config_entry.entry_id,
+            identifiers={(DOMAIN, self._device_slug)},
+            **kwargs,  # type: ignore[arg-type]
+        )
 
     def _emit_charging_triggers(
         self,

@@ -16,6 +16,7 @@ from custom_components.webasto_next_modbus.const import (
     RegisterDefinition,
     get_button_registers,
     get_control_registers,
+    get_identity_registers,
     get_number_registers,
     get_sensor_registers,
     get_switch_registers,
@@ -79,6 +80,7 @@ class VirtualWallboxState:
                 *get_button_registers(self.model),
                 *get_switch_registers(self.model),
                 *get_control_registers(self.model),
+                *get_identity_registers(self.model),
             )
         }
         self._definitions_by_address: dict[tuple[str, int], RegisterDefinition] = {

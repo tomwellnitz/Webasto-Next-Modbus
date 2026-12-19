@@ -343,6 +343,53 @@ async def test_unite_settings_appear_only_when_reported(
     await hass.async_block_till_done()
 
 
+async def test_unite_brand_stays_when_rest_entities_are_added_later(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Entities added on the first REST refresh do not reset the brand to Webasto."""
+
+    from tests.conftest import HA_PORT, HA_UNIT_ID
+    from virtual_wallbox.simulator import Scenario, register_virtual_wallbox
+
+    scenario = Scenario(
+        unit_id=HA_UNIT_ID,
+        model=MODEL_UNITE,
+        values={"charge_point_state": 0, "brand": "Ampure", "model": "UNITE"},
+    )
+    aioclient_mock.post(f"{BASE}/login", json={"access_token": "t"}, headers=JSON)
+    aioclient_mock.get(
+        f"{BASE}/configuration-fields/",
+        json=[
+            {"fieldKey": "installationSettings.lockableCable", "value": "0"},
+            {"fieldKey": "authorizationMode.mode", "value": "autostart"},
+        ],
+        headers=JSON,
+    )
+    with register_virtual_wallbox(host=HA_HOST, port=HA_PORT, scenario=scenario):
+        entry = make_config_entry(
+            options={**REST_OPTIONS, CONF_MODEL: MODEL_UNITE}, model=MODEL_UNITE
+        )
+        await _setup(hass, entry)
+        identity_task = entry.runtime_data.coordinator._identity_task
+        assert identity_task is not None
+        await identity_task
+        await hass.async_block_till_done()
+
+        # The REST entities were added after the identity was read.
+        assert hass.states.get("sensor.wallbox_authorization_mode") is not None
+        devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        assert [device.manufacturer for device in devices] == ["Ampure"]
+
+        # A reload does not reset it either, also before the identity is read again.
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        assert [device.manufacturer for device in devices] == ["Ampure"]
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
 async def test_restart_is_sent_once_and_disconnect_counts_as_success(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, rest_entry: MockConfigEntry
 ) -> None:

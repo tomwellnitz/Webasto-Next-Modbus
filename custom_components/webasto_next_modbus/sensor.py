@@ -251,7 +251,8 @@ class WebastoSensor(WebastoRegisterEntity, SensorEntity):
         self._options_map = register.options
         self._unknown_options_logged: set[str] = set()
         if register.options:
-            self._attr_options = list(register.options.values())
+            # Unique states: two codes can mean the same state.
+            self._attr_options = list(dict.fromkeys(register.options.values()))
         if register.translation_key:
             self._attr_translation_key = register.translation_key
 

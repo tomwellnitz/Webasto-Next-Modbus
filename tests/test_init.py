@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
+from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -33,6 +34,7 @@ from custom_components.webasto_next_modbus.const import (
     MODEL_UNITE,
     SESSION_COMMAND_START_VALUE,
     VARIANT_22_KW,
+    get_model_display_name,
 )
 from tests.conftest import HA_HOST, HA_PORT, HA_UNIT_ID, make_config_entry
 from virtual_wallbox.simulator import VirtualWallboxState
@@ -466,6 +468,239 @@ async def test_only_stale_devices_can_be_removed(
 
     assert not await async_remove_config_entry_device(hass, loaded_entry, current)
     assert await async_remove_config_entry_device(hass, loaded_entry, stale)
+
+
+async def test_unite_identity_and_session_rfid(hass: HomeAssistant) -> None:
+    """The Unite's identity reaches the device page; the RFID is a sensor.
+
+    The text registers hold one UTF-16BE character per register, as on the
+    real wallbox (and as evcc's Vestel driver reads them).
+    """
+
+    from homeassistant.helpers import device_registry as dr
+
+    from virtual_wallbox.simulator import Scenario, register_virtual_wallbox
+
+    scenario = Scenario(
+        unit_id=HA_UNIT_ID,
+        model=MODEL_UNITE,
+        values={
+            "charge_point_state": 0,
+            "serial_number": "SN-0001",
+            "firmware_version": "v3.187.42",
+            "brand": "Ampure",
+            "model": "UNITE",
+            "session_user_id": "04A1B2C3",
+        },
+    )
+    with register_virtual_wallbox(host=HA_HOST, port=HA_PORT, scenario=scenario) as state:
+        # Two characters, two registers: not packed two per register.
+        assert state.read_block("input", 230, 3) == [ord("v"), ord("3"), ord(".")]
+
+        entry = make_config_entry(model=MODEL_UNITE)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+        assert len(devices) == 1
+        assert devices[0].serial_number == "SN-0001"
+        assert devices[0].sw_version == "v3.187.42"
+        # The brand replaces the default manufacturer, also after the entities
+        # were added; the chosen model stays and the wallbox's code is the model ID.
+        assert devices[0].manufacturer == "Ampure"
+        assert devices[0].model == get_model_display_name(MODEL_UNITE)
+        assert devices[0].model_id == "UNITE"
+
+        assert entry.runtime_data.coordinator.data["session_user_id"] == "04A1B2C3"
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize(
+    ("code", "state"), [(0, "single_phase"), (1, "three_phase"), (3, "three_phase")]
+)
+async def test_unite_polls_the_installed_phases(hass: HomeAssistant, code: int, state: str) -> None:
+    """404 is a code (0/1); 3 also means three-phase, in case a firmware reports a count."""
+
+    from homeassistant.helpers import entity_registry as er
+
+    from virtual_wallbox.simulator import Scenario, register_virtual_wallbox
+
+    scenario = Scenario(
+        unit_id=HA_UNIT_ID,
+        model=MODEL_UNITE,
+        values={"charge_point_state": 0, "installed_phases": code},
+    )
+    with register_virtual_wallbox(host=HA_HOST, port=HA_PORT, scenario=scenario):
+        entry = make_config_entry(model=MODEL_UNITE)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert entry.runtime_data.coordinator.data["installed_phases"] == code
+        registry = er.async_get(hass)
+        unique_id = f"{entry.runtime_data.device_slug}-installed_phases"
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+        assert entity_id is not None
+        if registry.async_get(entity_id).disabled_by is not None:
+            registry.async_update_entity(entity_id, disabled_by=None)
+            await hass.config_entries.async_reload(entry.entry_id)
+            await hass.async_block_till_done()
+        assert hass.states.get(entity_id).state == state
+        assert hass.states.get(entity_id).attributes["options"] == ["single_phase", "three_phase"]
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+async def test_next_does_not_read_the_installed_phases() -> None:
+    from custom_components.webasto_next_modbus.const import get_readable_registers
+
+    next_keys = {r.key for r in get_readable_registers(MODEL_NEXT)}
+    unite_keys = {r.key for r in get_readable_registers(MODEL_UNITE)}
+    assert "installed_phases" not in next_keys
+    assert "installed_phases" in unite_keys
+
+
+def _identity_coordinator(hass: HomeAssistant, model: str) -> tuple[Any, Any]:
+    from custom_components.webasto_next_modbus.coordinator import WebastoDataCoordinator
+
+    bridge = AsyncMock()
+    bridge.async_read_data.return_value = {}
+    bridge.notify_reachable = lambda: None
+    bridge.charging_paused = False
+    coordinator = WebastoDataCoordinator(
+        hass, "entry", bridge, timedelta(seconds=10), "slug", model=model
+    )
+    return coordinator, bridge
+
+
+async def test_rejected_identity_registers_are_not_asked_again(hass: HomeAssistant) -> None:
+    """A register the Unite rejects is not asked again."""
+
+    from custom_components.webasto_next_modbus.hub import WebastoModbusDeviceError
+
+    coordinator, bridge = _identity_coordinator(hass, MODEL_UNITE)
+    bridge.async_read_register_single_attempt.side_effect = WebastoModbusDeviceError(
+        "illegal address"
+    )
+
+    for _ in range(5):
+        await coordinator._async_update_data()
+        await hass.async_block_till_done()
+
+    # Each of the four registers once: a rejection is a final answer.
+    assert bridge.async_read_register_single_attempt.await_count == 4
+    bridge.async_read_register.assert_not_awaited()
+
+
+async def test_silent_identity_registers_cost_one_request_per_round(hass: HomeAssistant) -> None:
+    """A timeout ends the round: the other identity registers are not asked."""
+
+    from custom_components.webasto_next_modbus.hub import WebastoModbusError
+
+    coordinator, bridge = _identity_coordinator(hass, MODEL_UNITE)
+    bridge.async_read_register_single_attempt.side_effect = WebastoModbusError("timed out")
+
+    for _ in range(5):
+        await coordinator._async_update_data()
+        await hass.async_block_till_done()
+
+    assert bridge.async_read_register_single_attempt.await_count == 3
+
+
+async def test_identity_timeout_mid_round_keeps_what_was_read(hass: HomeAssistant) -> None:
+    """A later round asks only for the registers still missing."""
+
+    from custom_components.webasto_next_modbus.hub import WebastoModbusError
+
+    coordinator, bridge = _identity_coordinator(hass, MODEL_UNITE)
+    asked: list[str] = []
+    failures = {"firmware_version": 1}
+
+    async def _read(register: Any) -> str:
+        asked.append(register.key)
+        if failures.get(register.key):
+            failures[register.key] -= 1
+            raise WebastoModbusError("timed out")
+        return f"{register.key}-value"
+
+    bridge.async_read_register_single_attempt.side_effect = _read
+
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert coordinator._identity == {"serial_number": "serial_number-value"}
+
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert asked == ["serial_number", "firmware_version", "firmware_version", "brand", "model"]
+    assert set(coordinator._identity) == {"serial_number", "firmware_version", "brand", "model"}
+
+
+async def test_identity_read_starts_after_the_charging_hold(hass: HomeAssistant) -> None:
+    """The 0 A re-assert never queues behind the identity reads."""
+
+    coordinator, bridge = _identity_coordinator(hass, MODEL_UNITE)
+    bridge.charging_paused = True
+    order: list[str] = []
+
+    async def _reassert() -> None:
+        order.append("hold")
+
+    async def _read(register: Any) -> str:
+        order.append(register.key)
+        return "x"
+
+    bridge.async_reassert_charging_hold.side_effect = _reassert
+    bridge.async_read_register_single_attempt.side_effect = _read
+
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    assert order[0] == "hold"
+    assert len(order) == 5
+
+
+async def test_identity_read_does_not_delay_the_poll(hass: HomeAssistant) -> None:
+    """The poll and the charging hold after it do not wait for the identity."""
+
+    import asyncio
+
+    coordinator, bridge = _identity_coordinator(hass, MODEL_UNITE)
+    bridge.charging_paused = True
+    release = asyncio.Event()
+
+    async def _slow_read(_register: Any) -> str:
+        await release.wait()
+        return "SN-0001"
+
+    bridge.async_read_register_single_attempt.side_effect = _slow_read
+
+    async with asyncio.timeout(1):
+        await coordinator._async_update_data()
+        # A second poll while the first read still runs starts no second one.
+        await coordinator._async_update_data()
+    bridge.async_reassert_charging_hold.assert_awaited()
+    assert bridge.async_read_register_single_attempt.await_count == 1
+
+    release.set()
+    await hass.async_block_till_done()
+    assert coordinator._identity["serial_number"] == "SN-0001"
+
+
+async def test_next_reads_no_identity_registers(hass: HomeAssistant) -> None:
+    coordinator, bridge = _identity_coordinator(hass, MODEL_NEXT)
+
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+
+    bridge.async_read_register_single_attempt.assert_not_awaited()
+    bridge.async_read_register.assert_not_awaited()
 
 
 async def test_unite_shows_the_applied_current_limit(hass: HomeAssistant) -> None:

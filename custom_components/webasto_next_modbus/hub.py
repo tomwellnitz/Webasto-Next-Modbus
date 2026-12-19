@@ -47,6 +47,7 @@ OPERATION_TIMEOUT: Final = 30.0  # seconds
 # still bounds.
 REQUEST_TIMEOUT: Final = 5.0  # seconds
 
+
 # Life bit ("keep-alive"): the spec says the energy manager "writes 1 every
 # 1/2 of comTimeout" (register 2002) and the wallbox clears it. A Next on
 # firmware 3.1.16 clears it about comTimeout/2 after each write, so right
@@ -521,6 +522,20 @@ class ModbusBridge:
             f"read register {register.key}",
             READ_ATTEMPTS,
         )
+
+    async def async_read_register_single_attempt(
+        self, register: RegisterDefinition
+    ) -> int | float | str | None:
+        """Read a register once, with no retry, for reads that must not delay a poll.
+
+        There is no budget of its own: the connection queues requests, so a
+        budget would also count the wait behind other requests, and a
+        timeout there must not drop the link under the request in flight.
+        The connection's request timeout (``REQUEST_TIMEOUT``) bounds the
+        read once it is sent, and ``_request`` drops the link only then.
+        """
+
+        return await self._async_read_register_once(register)
 
     async def async_read_data(self) -> dict[str, float | int | str | None]:
         """Read all relevant registers and return a dictionary."""
