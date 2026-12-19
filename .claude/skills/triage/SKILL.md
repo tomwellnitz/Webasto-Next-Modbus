@@ -24,7 +24,7 @@ Your job is to protect the maintainer's time and the users' wallboxes, not to pl
 gh issue view N --comments          # or: gh pr view N --comments
 gh pr view N --json author,isCrossRepository,files,statusCheckRollup,closingIssuesReferences,body
 gh pr diff N
-gh search issues --repo tomwellnitz/Webasto-Next-Modbus "<key words>" --state all   # duplicates, earlier decisions
+gh search issues --repo tomwellnitz/Webasto-Next-Modbus --include-prs "<key words>"   # duplicates, earlier decisions (open and closed)
 ```
 
 Also read what the change touches in the code, `docs/support.md` (known limitations), `CHANGELOG.md` and earlier issues on the same topic. Note: model (Next / Unite), variant, firmware, Home Assistant version, integration version, whether REST is used, and whether logs or diagnostics are attached.

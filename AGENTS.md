@@ -45,7 +45,7 @@ The model (`MODEL_NEXT` / `MODEL_UNITE`, chosen in the config flow) changes the 
 
 ### Home Assistant patterns
 
-- Runtime objects live on `entry.runtime_data` (`WebastoConfigEntry = ConfigEntry[RuntimeData]`), never in `hass.data`.
+- Runtime objects live on `entry.runtime_data` (`WebastoConfigEntry = ConfigEntry[RuntimeData]`), never in `hass.data`, except state that must outlive a failed setup (the connection memory in `coordinator.py`, see the comment there).
 - Entities inherit from `CoordinatorEntity` via `entity.py`; unique IDs are `<prefix>-<key>` and `<prefix>-rest-<key>` and must never change.
 - `OptionsFlow` subclasses must not store `config_entry` themselves.
 - User-facing errors are translated (`translation_domain`/`translation_key`): `ServiceValidationError` for bad input, `HomeAssistantError` for failed writes, `ConfigEntryAuthFailed` for rejected REST credentials.
