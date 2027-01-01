@@ -136,11 +136,13 @@ def make_config_entry(
             CONF_HOST: HA_HOST,
             CONF_PORT: HA_PORT,
             CONF_UNIT_ID: HA_UNIT_ID,
+        },
+        options={
             CONF_SCAN_INTERVAL: 10,
             CONF_VARIANT: VARIANT_22_KW,
             CONF_MODEL: model or MODEL_NEXT,
+            **(options or {}),
         },
-        options=options or {},
         entry_id=entry_id,
     )
 

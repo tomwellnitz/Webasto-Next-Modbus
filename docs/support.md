@@ -10,7 +10,7 @@
 
 **Values are unavailable or stale**
 
-A wallbox that is booting or was power-cycled comes back by itself within a few minutes. If polling keeps failing, a repair issue appears under **Settings → System → Repairs**. If the wallbox got a new IP address, change it under ⋮ → **Reconfigure**. If you set a separate **REST API host**, change that one under ⋮ → **Configure**.
+A wallbox that is booting or was power-cycled comes back by itself within a few minutes. If polling keeps failing, a repair issue appears under **Settings → System → Repairs**. If the wallbox got a new IP address and Home Assistant did not [notice it by itself](reference.md#discovery), change it under ⋮ → **Reconfigure**. If you set a separate **REST API host**, change that one under ⋮ → **Configure**.
 
 **Home Assistant asks for the REST login again**
 
@@ -26,8 +26,8 @@ Questions and ideas are welcome in the [discussions](https://github.com/tomwelln
 
 ## Known limitations
 
-- **One Modbus client at a time.** See above: a client outside Home Assistant blocks the integration. To use evcc at the same time, let evcc share its connection through its Modbus proxy (`modbusproxy` in `evcc.yaml`). In Home Assistant, set the Modbus host and port to the evcc host and the proxy port. Then enable the REST API features under ⋮ → **Configure** and set **REST API host** to the IP address of the wallbox, because the web interface is not available through the proxy. Let only one side set the charging current: either evcc, or Home Assistant automations such as the solar surplus blueprint, not both at once.
-- **No auto-discovery.** The wallboxes do not announce themselves on the network, so you enter the IP address yourself.
+- **One Modbus client at a time.** See above: a client outside Home Assistant blocks the integration. To use evcc at the same time, let evcc share its connection through its Modbus proxy (`modbusproxy` in `evcc.yaml`). In Home Assistant, set the Modbus host and port to the evcc host and the proxy port. Then turn on **Enable REST API** under ⋮ → **Configure** and set **REST API host** to the IP address of the wallbox, because the web interface is not available through the proxy. Let only one side set the charging current: either evcc, or Home Assistant automations such as the solar surplus blueprint, not both at once.
+- **Discovery depends on the network.** Home Assistant finds a wallbox only if it sees its DHCP requests and no other Modbus client is connected. The discovery of a new Unite is not confirmed on a real wallbox ([details](reference.md#discovery)).
 - **One wallbox per entry.** Add the integration once for each wallbox.
 - **Unite phase switching depends on the firmware.** The register behind the three-phase switch is not in the vendor's Modbus documentation. It is confirmed on firmware 3.187 ([#37](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues/37)) and untested on others.
 - **The Unite has no session command over Modbus.** The start and stop buttons are for the Next only. On the Unite, turn on the *Charging control* option: it adds the *Charging enabled* switch, which holds the charging current at 0 A, and `start_session` and `stop_session` then start and stop charging; a hold from `stop_session` ends when the car is unplugged ([reference](reference.md#over-modbus-always), [test results](unite-charging-control.md)).

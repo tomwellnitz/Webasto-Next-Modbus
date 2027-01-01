@@ -47,13 +47,12 @@ rules:
   devices: done
   diagnostics: done
   discovery:
-    status: exempt
+    status: done
     comment: >-
-      Webasto Next / Unite wallboxes do not advertise a discoverable service;
-      they are configured manually by IP address.
-  discovery-update-info:
-    status: exempt
-    comment: No network discovery (see "discovery"), so there is nothing to update.
+      DHCP: the Next by its hostname, the Unite by the MAC prefixes of its maker
+      plus its brand over Modbus. The Unite's MAC prefix is an assumption, not
+      confirmed on a device.
+  discovery-update-info: done
   docs-data-update: done
   docs-examples: done
   docs-known-limitations: done

@@ -20,7 +20,7 @@ from pytest_homeassistant.components.diagnostics import (
 )
 from pytest_homeassistant.typing import ClientSessionGenerator
 
-from custom_components.webasto_next_modbus import CONFIG_ENTRY_MINOR_VERSION
+from custom_components.webasto_next_modbus import CONFIG_ENTRY_MINOR_VERSION, async_migrate_entry
 from custom_components.webasto_next_modbus import hub as hub_module
 from custom_components.webasto_next_modbus.const import (
     CONF_MODEL,
@@ -182,12 +182,51 @@ async def test_migrate_minor_version_1(hass: HomeAssistant, wallbox: VirtualWall
     await hass.async_block_till_done()
 
     assert entry.minor_version == CONFIG_ENTRY_MINOR_VERSION
-    assert entry.data[CONF_VARIANT] == VARIANT_22_KW
-    assert entry.data[CONF_MODEL] == MODEL_NEXT
-    assert CONF_NAME not in entry.data
+    assert dict(entry.data) == {CONF_HOST: HOST, CONF_PORT: PORT, CONF_UNIT_ID: UNIT_ID}
+    assert dict(entry.options) == {
+        CONF_SCAN_INTERVAL: 10,
+        CONF_VARIANT: VARIANT_22_KW,
+        CONF_MODEL: MODEL_NEXT,
+    }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("model", [MODEL_NEXT, MODEL_UNITE])
+async def test_migrate_settings_from_data_to_options(
+    hass: HomeAssistant, wallbox: VirtualWallboxState, model: str
+) -> None:
+    """Entries from before 2.5 keep their settings; a changed option wins."""
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Garage",
+        version=1,
+        minor_version=3,
+        data={
+            CONF_HOST: HOST,
+            CONF_PORT: PORT,
+            CONF_UNIT_ID: UNIT_ID,
+            CONF_SCAN_INTERVAL: 10,
+            CONF_MODEL: model,
+            CONF_VARIANT: VARIANT_22_KW,
+            CONF_NAME: "Garage",
+        },
+        options={CONF_SCAN_INTERVAL: 30},
+    )
+    entry.add_to_hass(hass)
+
+    assert await async_migrate_entry(hass, entry)
+
+    assert entry.minor_version == CONFIG_ENTRY_MINOR_VERSION
+    assert dict(entry.data) == {CONF_HOST: HOST, CONF_PORT: PORT, CONF_UNIT_ID: UNIT_ID}
+    assert dict(entry.options) == {
+        CONF_SCAN_INTERVAL: 30,
+        CONF_MODEL: model,
+        CONF_VARIANT: VARIANT_22_KW,
+        CONF_NAME: "Garage",
+    }
 
 
 async def test_set_current_accepts_rendered_template_value(
@@ -753,3 +792,28 @@ async def test_next_does_not_poll_the_current_limit() -> None:
     assert "applied_current_limit_a" in unite_keys
     # The number stays write-only on both models.
     assert "set_current_a" not in next_keys | unite_keys
+
+
+async def test_migration_skips_foreign_and_taken_unique_ids(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An entity the migration cannot rename stays as it is; a newer schema is refused."""
+
+    from homeassistant.helpers import entity_registry as er
+
+    entry = make_config_entry()
+    entry.add_to_hass(hass)
+    old_slug = f"{HA_HOST}-{HA_UNIT_ID}"
+    registry = er.async_get(hass)
+    ids = ("foreign", f"{old_slug}-charge_power_w", f"{entry.entry_id}-charge_power_w")
+    for unique_id in ids:
+        registry.async_get_or_create("sensor", DOMAIN, unique_id, config_entry=entry)
+
+    hass.config_entries.async_update_entry(entry, minor_version=2)
+    assert await async_migrate_entry(hass, entry)
+    found = er.async_entries_for_config_entry(registry, entry.entry_id)
+    assert {entity.unique_id for entity in found} == set(ids)
+    assert "already taken" in caplog.text
+
+    hass.config_entries.async_update_entry(entry, version=2)
+    assert not await async_migrate_entry(hass, entry)

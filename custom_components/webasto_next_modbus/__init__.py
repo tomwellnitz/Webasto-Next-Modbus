@@ -36,6 +36,8 @@ from modbus_connection import ModbusTcpParams
 
 from .const import (
     CONF_CHARGING_CONTROL,
+    CONF_DHCP_HOSTNAME,
+    CONF_DHCP_MAC,
     CONF_MODEL,
     CONF_NAME,
     CONF_SCAN_INTERVAL,
@@ -97,7 +99,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 #      CONF_NAME is not.
 #   3: device identifier and entity unique IDs are based on the entry ID
 #      instead of host + unit ID.
-CONFIG_ENTRY_MINOR_VERSION = 3
+#   4: entry.data holds only the connection (host, port, unit ID); the update
+#      interval, model, variant and name are in entry.options.
+CONFIG_ENTRY_MINOR_VERSION = 4
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -196,20 +200,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> b
     host = entry.data[CONF_HOST]
     port = entry.data[CONF_PORT]
     unit_id = entry.data[CONF_UNIT_ID]
-    scan_interval = entry.options.get(
-        CONF_SCAN_INTERVAL,
-        entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-    )
-
-    variant = entry.options.get(CONF_VARIANT, entry.data.get(CONF_VARIANT, DEFAULT_VARIANT))
-    model = normalize_model(
-        entry.options.get(CONF_MODEL, entry.data.get(CONF_MODEL, DEFAULT_MODEL))
-    )
+    scan_interval = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+    variant = entry.options.get(CONF_VARIANT, DEFAULT_VARIANT)
+    model = normalize_model(entry.options.get(CONF_MODEL, DEFAULT_MODEL))
     max_current = get_max_current_for_variant(variant)
     # The config entry ID is the wallbox's identity: it doesn't change when
     # the host is reconfigured, unlike the host-based slug used before 1.3.
     device_slug = entry.entry_id
-    device_name = entry.data.get(CONF_NAME) or entry.title or DEVICE_NAME
+    device_name = entry.options.get(CONF_NAME) or entry.title or DEVICE_NAME
 
     # Home Assistant's modbus integration owns the connection: entries (of
     # any integration) that talk to the same wallbox share it, and it is
@@ -316,12 +314,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> b
         await _async_shutdown_runtime(bridge)
         raise
 
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+    loaded_settings = _settings(entry)
+
+    async def _async_reload_on_change(hass: HomeAssistant, entry: WebastoConfigEntry) -> None:
+        """Reload the entry, unless only its DHCP identity was learned."""
+
+        if _settings(entry) != loaded_settings:
+            await hass.config_entries.async_reload(entry.entry_id)
+
+    entry.async_on_unload(entry.add_update_listener(_async_reload_on_change))
 
     return True
 
 
-async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_migrate_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> bool:
     """Migrate old config entries to the current schema."""
 
     if entry.version > 1:
@@ -340,12 +346,21 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _async_migrate_identity(hass, entry)
         hass.config_entries.async_update_entry(entry, minor_version=3)
 
+    if entry.minor_version < 4:
+        data = dict(entry.data)
+        options = dict(entry.options)
+        for key in (CONF_SCAN_INTERVAL, CONF_MODEL, CONF_VARIANT, CONF_NAME):
+            if key in data:
+                # An option the user changed wins over the value from setup.
+                options.setdefault(key, data.pop(key))
+        hass.config_entries.async_update_entry(entry, data=data, options=options, minor_version=4)
+
     _LOGGER.debug("Config entry %s is at version 1.%s", entry.entry_id, entry.minor_version)
     return True
 
 
 @callback
-def _async_migrate_identity(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def _async_migrate_identity(hass: HomeAssistant, entry: WebastoConfigEntry) -> None:
     """Move the device and entities from the host-based slug to the entry ID.
 
     Only registry entries of the current host are migrated. Leftovers from an
@@ -383,7 +398,7 @@ def _async_migrate_identity(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_remove_config_entry_device(
-    hass: HomeAssistant, entry: ConfigEntry, device_entry: dr.DeviceEntry
+    hass: HomeAssistant, entry: WebastoConfigEntry, device_entry: dr.DeviceEntry
 ) -> bool:
     """Allow deleting devices that are not the entry's current wallbox.
 
@@ -436,7 +451,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> 
     return unload_ok
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+async def async_remove_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> None:
     """Clean up when a config entry is deleted."""
 
     forget_connection(hass, entry.entry_id)
@@ -472,10 +487,15 @@ def _charging_hold_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, 
     return Store(hass, CHARGING_HOLD_STORAGE_VERSION, f"{DOMAIN}.{entry_id}.charging_hold")
 
 
-async def _async_reload_entry(hass: HomeAssistant, entry: WebastoConfigEntry) -> None:
-    """Reload entry when options change."""
+def _settings(entry: WebastoConfigEntry) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    """Return everything the setup of an entry depends on."""
 
-    await hass.config_entries.async_reload(entry.entry_id)
+    data = {
+        key: value
+        for key, value in entry.data.items()
+        if key not in (CONF_DHCP_MAC, CONF_DHCP_HOSTNAME)
+    }
+    return entry.title, data, dict(entry.options)
 
 
 def _whole_number(value: Any) -> int:

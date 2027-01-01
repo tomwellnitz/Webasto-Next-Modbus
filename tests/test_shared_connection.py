@@ -85,6 +85,8 @@ def _entry(port: int) -> MockConfigEntry:
             CONF_HOST: HOST,
             CONF_PORT: port,
             CONF_UNIT_ID: UNIT_ID,
+        },
+        options={
             CONF_SCAN_INTERVAL: 10,
             CONF_VARIANT: VARIANT_22_KW,
             CONF_MODEL: MODEL_NEXT,

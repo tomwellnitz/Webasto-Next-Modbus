@@ -8,6 +8,41 @@
   "dependencies": [
     "modbus"
   ],
+  "dhcp": [
+    {
+      "hostname": "next-ws*"
+    },
+    {
+      "macaddress": "0009DF*"
+    },
+    {
+      "macaddress": "486DBB*"
+    },
+    {
+      "macaddress": "54DF1B*"
+    },
+    {
+      "macaddress": "64D81B*"
+    },
+    {
+      "macaddress": "7054B4*"
+    },
+    {
+      "macaddress": "909877*"
+    },
+    {
+      "macaddress": "A808CF*"
+    },
+    {
+      "macaddress": "CCD3C1*"
+    },
+    {
+      "macaddress": "ECBE5F*"
+    },
+    {
+      "registered_devices": true
+    }
+  ],
   "documentation": "https://github.com/tomwellnitz/Webasto-Next-Modbus",
   "integration_type": "device",
   "iot_class": "local_polling",

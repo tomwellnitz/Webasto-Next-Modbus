@@ -124,16 +124,14 @@ class WebastoLedDimming(WebastoRestEntity, SelectEntity):
         self._pending_option = option
         self._pending_since = pending_started()
         self._attr_current_option = option
-        if self.hass is not None:
-            self.async_write_ha_state()
+        self.async_write_ha_state()
 
         try:
             await self.rest_client.set_led_dimming_level(UNITE_LED_DIMMING_OPTION_TO_API[option])
         except (RestClientError, ValueError) as err:
             self._pending_option = None
             self._update_from_rest()
-            if self.hass is not None:
-                self.async_write_ha_state()
+            self.async_write_ha_state()
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="set_led_dimming_failed",

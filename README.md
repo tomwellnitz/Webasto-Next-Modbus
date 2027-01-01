@@ -1,6 +1,6 @@
 # Webasto Next / Unite for Home Assistant
 
-Monitor and control a Webasto Next or Ampure / Webasto Unite wallbox from Home Assistant, locally over Modbus TCP.
+Monitor and control a [Webasto](https://www.webasto.com) Next or [Ampure](https://www.ampure.com) / Webasto Unite wallbox from Home Assistant, locally over Modbus TCP.
 
 [![Release](https://img.shields.io/github/v/release/tomwellnitz/Webasto-Next-Modbus?display_name=release)](https://github.com/tomwellnitz/Webasto-Next-Modbus/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/tomwellnitz/Webasto-Next-Modbus/ci.yaml?branch=main)](https://github.com/tomwellnitz/Webasto-Next-Modbus/actions/workflows/ci.yaml)
@@ -42,16 +42,20 @@ The *User ID* sensor (disabled by default) shows the RFID tag of the last chargi
 
 ## Setup
 
-Go to **Settings → Devices & services → Add integration**, search for **Webasto Next** and enter:
+Home Assistant can find the wallbox by itself and then offers it under **Settings → Devices & services → Discovered**: select **Add** and choose the variant. This needs Modbus TCP switched on and no other Modbus client connected. On a Unite it is new and not yet confirmed on a real wallbox ([details](docs/reference.md#discovery)).
+
+If nothing is offered, go to **Settings → Devices & services → Add integration**, search for **Webasto Next** and enter:
 
 | Field | |
 | :--- | :--- |
 | Host | IP address or hostname of the wallbox |
 | Port / Unit ID | Leave at `502` / `255` unless you changed them on the wallbox |
-| Model | *Webasto Next* or *Webasto / Ampure Unite* |
-| Variant | 11 kW or 22 kW |
+| Update interval | Seconds between two readings of the live data, `10` by default |
+| Wallbox model | *Webasto Next* or *Webasto / Ampure Unite* |
+| Variant | 11 kW or 22 kW: the highest charging power of your wallbox |
+| Name | Optional name of the wallbox in Home Assistant |
 
-For the extras (LED, free charging, firmware, restart), open the entry → ⋮ → **Configure**, turn on **REST API features** and enter the login of the wallbox web interface. If the web interface has a different address than Modbus (for example behind a Modbus gateway), enter it in **REST API host**; leave it empty to use the Modbus host. Host and port can be changed later under ⋮ → **Reconfigure**, without losing history or automations.
+For the extras (LED, free charging, firmware, restart), open the entry → ⋮ → **Configure**, turn on **Enable REST API** and enter the login of the wallbox web interface. If the web interface has a different address than Modbus (for example behind a Modbus gateway), enter it in **REST API host**; leave it empty to use the Modbus host. Host and port can be changed later under ⋮ → **Reconfigure**, without losing history or automations. All settings are described in the [reference](docs/reference.md#options).
 
 Several wallboxes: add the integration once per wallbox.
 
@@ -72,7 +76,7 @@ For your own automations, see the [triggers and actions](docs/automations.md).
 ## Something not working?
 
 - **Cannot connect:** is Modbus TCP on in the wallbox web interface? The wallbox accepts only one Modbus client: stop other tools that use it (EVCC, another add-on).
-- **Stopped working after a router restart:** the wallbox probably got a new IP address. Run ⋮ → **Reconfigure**.
+- **Stopped working after a router restart:** the wallbox probably got a new IP address. Home Assistant usually notices this by itself; if not, run ⋮ → **Reconfigure**.
 - **Still stuck:** download the diagnostics (⋮ → **Download diagnostics**) and [open an issue](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues).
 
 More in [Troubleshooting and limitations](docs/support.md).

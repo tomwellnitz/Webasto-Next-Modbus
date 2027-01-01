@@ -11,10 +11,19 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 
 from . import WebastoConfigEntry
-from .const import CONF_REST_HOST, CONF_REST_PASSWORD, CONF_REST_USERNAME, rest_host
+from .const import (
+    CONF_DHCP_HOSTNAME,
+    CONF_DHCP_MAC,
+    CONF_REST_HOST,
+    CONF_REST_PASSWORD,
+    CONF_REST_USERNAME,
+    rest_host,
+)
 
 TO_REDACT = {
     CONF_HOST,
+    CONF_DHCP_HOSTNAME,
+    CONF_DHCP_MAC,
     CONF_REST_HOST,
     CONF_REST_PASSWORD,
     CONF_REST_USERNAME,

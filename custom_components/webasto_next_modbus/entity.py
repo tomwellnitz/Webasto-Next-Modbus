@@ -5,9 +5,8 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Sequence
 from contextlib import suppress
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -25,6 +24,10 @@ from .coordinator import WebastoDataCoordinator
 from .hub import ModbusBridge, WebastoModbusError
 from .rest_client import RestClient, RestData
 from .rest_coordinator import WebastoRestCoordinator
+
+if TYPE_CHECKING:
+    from . import WebastoConfigEntry
+
 
 # How long an optimistic value is shown when the wallbox does not report it
 # back. A write can be accepted but not applied (an undocumented register, a
@@ -161,7 +164,7 @@ class WebastoRestEntity(CoordinatorEntity[WebastoRestCoordinator]):
 
 
 def add_rest_entities_when_reported(
-    entry: ConfigEntry,
+    entry: WebastoConfigEntry,
     rest: WebastoRestCoordinator,
     async_add_entities: AddConfigEntryEntitiesCallback,
     candidates: Sequence[tuple[str, Callable[[], Entity]]],

@@ -1,6 +1,7 @@
 {
   "title": "Webasto Next / Unite",
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Connect to Webasto Next",
@@ -13,6 +14,15 @@
           "model": "Wallbox model",
           "variant": "Variant",
           "name": "Name (optional)"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the wallbox. Use a fixed address (DHCP reservation in your router).",
+          "port": "Modbus TCP port. 502 unless you changed it on the wallbox.",
+          "unit_id": "Modbus unit ID. 255 unless you changed it on the wallbox.",
+          "scan_interval": "How often the live data is read over Modbus.",
+          "model": "The model decides which registers are read. Ampure Unite and Webasto Unite are the same model.",
+          "variant": "Maximum charging power of your wallbox. It sets the highest charging current you can select.",
+          "name": "Name of the wallbox in Home Assistant. Leave empty to use the host and unit ID."
         }
       },
       "reconfigure": {
@@ -23,6 +33,12 @@
           "port": "Port",
           "unit_id": "Unit ID",
           "name": "Name (optional)"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the wallbox. Use a fixed address (DHCP reservation in your router).",
+          "port": "Modbus TCP port. 502 unless you changed it on the wallbox.",
+          "unit_id": "Modbus unit ID. 255 unless you changed it on the wallbox.",
+          "name": "Name of the wallbox in Home Assistant. Leave empty to use the host and unit ID."
         }
       },
       "reauth_confirm": {
@@ -31,6 +47,20 @@
         "data": {
           "rest_username": "REST API Username",
           "rest_password": "REST API Password"
+        },
+        "data_description": {
+          "rest_username": "User name for the wallbox web interface, usually 'admin'.",
+          "rest_password": "Password for the wallbox web interface."
+        }
+      },
+      "discovery_confirm": {
+        "title": "Wallbox discovered",
+        "description": "{name} was found at {host}. Select its variant to add it.",
+        "data": {
+          "variant": "Variant"
+        },
+        "data_description": {
+          "variant": "Maximum charging power of your wallbox. It sets the highest charging current you can select."
         }
       }
     },
@@ -43,7 +73,10 @@
     "abort": {
       "already_configured": "This wallbox is already configured.",
       "reconfigure_successful": "The connection settings were updated.",
-      "reauth_successful": "The REST API credentials were updated."
+      "reauth_successful": "The REST API credentials were updated.",
+      "cannot_connect": "The wallbox did not answer over Modbus TCP.",
+      "already_in_progress": "Setup of this wallbox is already in progress.",
+      "not_supported": "This is not a Webasto or Ampure wallbox."
     }
   },
   "options": {
@@ -63,19 +96,22 @@
           "charging_control": "Charging control (Unite only)"
         },
         "data_description": {
+          "scan_interval": "How often the live data is read over Modbus.",
+          "model": "The model decides which registers are read. Ampure Unite and Webasto Unite are the same model.",
+          "variant": "Maximum charging power of your wallbox. It sets the highest charging current you can select.",
+          "name": "Name of the wallbox in Home Assistant. Leave empty to use the host and unit ID.",
           "rest_enabled": "Enable optional REST API for LED brightness, firmware info, and diagnostics.",
           "rest_host": "Leave empty to use the Modbus host. Set it when the web interface has a different address, for example when Modbus goes through a gateway. Enter a hostname or IP address only, without https:// or a port.",
+          "rest_username": "User name for the wallbox web interface, usually 'admin'.",
           "rest_password": "Password for the wallbox web interface (usually 'admin' user).",
           "charging_control": "Adds the Charging enabled switch and lets start_session/stop_session stop and start charging. While charging is stopped, the integration holds the current limit at 0 A and writes it again after each poll. Keep free charging on so that every plug-in starts a session. Leave this off if other software (for example evcc) controls the current."
         }
       }
     },
     "error": {
-      "invalid_interval": "Interval is outside the supported range.",
       "rest_password_required": "REST API is enabled but no password is stored.",
       "rest_cannot_connect": "Could not connect to REST API. Check credentials and network.",
       "invalid_rest_host": "Enter a hostname or IP address only, without https://, a port or a path.",
-      "rest_connection_failed": "Could not connect to REST API. Check credentials and network.",
       "invalid_auth": "The username or password was rejected by the wallbox."
     }
   },
@@ -410,9 +446,6 @@
     },
     "rest_not_enabled": {
       "message": "The REST API is not enabled for this wallbox."
-    },
-    "rest_not_connected": {
-      "message": "The REST API is not connected."
     },
     "set_led_brightness_failed": {
       "message": "Failed to set the LED brightness: {error}"

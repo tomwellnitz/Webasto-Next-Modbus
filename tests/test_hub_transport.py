@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -611,6 +612,59 @@ async def test_life_bit_backoff_ends_when_wallbox_reachable() -> None:
 
     async with asyncio.timeout(1):
         await waiter
+
+
+async def test_life_bit_loop_survives_failures_and_recovers(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """One warning for an outage, then the normal cadence again."""
+
+    monkeypatch.setattr(hub_module, "LIFE_BIT_BACKOFF_MIN", 0.001)
+    caplog.set_level("DEBUG")
+    bridge = _bridge(ScriptedUnit())
+    recovered = asyncio.Event()
+    results = iter([WebastoModbusError("offline"), WebastoModbusError("offline")])
+
+    async def _cycle() -> float:
+        if (error := next(results, None)) is not None:
+            raise error
+        if "recovered" in caplog.text:
+            recovered.set()
+            return 60
+        return 0
+
+    monkeypatch.setattr(bridge, "_async_life_bit_cycle", _cycle)
+    await bridge.start_life_bit_loop()
+    task = bridge._life_bit_task
+    await bridge.start_life_bit_loop()
+    assert bridge._life_bit_task is task, "a second start must not add a second loop"
+    async with asyncio.timeout(5):
+        await recovered.wait()
+    await bridge.stop_life_bit_loop()
+
+    assert caplog.text.count("will keep retrying") == 1
+    assert "still failing" in caplog.text
+
+
+async def test_short_answer_leaves_the_value_unknown() -> None:
+    async def _short(_kind: str, _address: int, _count: int) -> list[int]:
+        return []
+
+    assert await _bridge(ScriptedUnit(_short)).async_read_data() == {CORE.key: None}
+
+
+async def test_overlapping_registers_share_a_request() -> None:
+    wide = replace(CORE, key="wide", count=2, data_type="uint32")
+    unit = ScriptedUnit()
+    assert await _bridge(unit, wide, CORE).async_read_data() == {CORE.key: 1, "wide": 65537}
+    assert unit.requests == [("holding", 1000, 2)]
+
+
+async def test_read_only_register_cannot_be_written() -> None:
+    bridge = _bridge(ScriptedUnit())
+    with pytest.raises(ValueError, match="not writable"):
+        await bridge.async_write_register(CORE, 1)
+    assert (bridge.host, bridge.unit_id) == ("wallbox", 255)
 
 
 # --------------------------------------------------------------------------- #

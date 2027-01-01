@@ -135,6 +135,7 @@ async def test_number_clamps_and_writes(coordinator_fixture) -> None:
         32,
     )
 
+    number.async_write_ha_state = MagicMock()
     await number.async_set_native_value(99)
 
     bridge.async_write_register.assert_awaited_with(register, register.max_value)
@@ -158,6 +159,7 @@ async def test_number_respects_variant_limit(coordinator_fixture) -> None:
         16,
     )
 
+    number.async_write_ha_state = MagicMock()
     await number.async_set_native_value(99)
 
     bridge.async_write_register.assert_awaited_with(register, 16)
@@ -204,6 +206,7 @@ async def test_write_only_number_persists_last_value(coordinator_fixture) -> Non
         32,
     )
 
+    number.async_write_ha_state = MagicMock()
     await number.async_set_native_value(18)
 
     bridge.async_write_register.assert_awaited_with(register, 18)
