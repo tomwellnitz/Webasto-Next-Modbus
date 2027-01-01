@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Home Assistant finds the wallbox by itself.** A new Next is recognised by its hostname (`NEXT-WS…`). A new Unite is recognised by a MAC address of its maker Vestel, and offered only after it reports the brand Webasto or Ampure over Modbus. The Unite part is not confirmed on a real wallbox yet ([details](docs/reference.md#discovery)).
+- **A changed IP address is followed automatically**, on the Next and the Unite. The integration remembers the MAC address of the wallbox and updates the host when the router gives it a new address. It does not need the REST API. Entries set up with a hostname are not changed.
+- Every field in the setup, options, reconfigure and login forms has a short explanation.
+
+### Changed
+
+- The update interval, model, variant and name are now stored only as options of the entry, and the connection settings only as its data. Existing entries are converted on the first start; nothing changes for you.
+- The *Randomised start delay* number (Unite) has the device class *duration*.
+
+### Documentation
+
+- The README and the reference describe every setup field and every option, with the names shown in Home Assistant.
+
 ## [2.4.0] - 2026-12-31 - More Unite settings and device details
 
 ### Added

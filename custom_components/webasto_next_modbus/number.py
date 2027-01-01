@@ -120,25 +120,16 @@ class WebastoNumber(WebastoRegisterEntity, RestoreNumber, NumberEntity):
         if self._write_only:
             self._attr_assumed_state = True
 
-        if coordinator.data:
-            initial = coordinator.data.get(register.key)
-            if not self._write_only:
-                self._attr_native_value = initial
-            elif initial is not None:
-                try:
-                    self._last_written_value = int(initial)
-                except TypeError, ValueError:
-                    self._last_written_value = None
+        # Write-only registers are never polled (see _async_seed_from_wallbox).
+        if coordinator.data and not self._write_only:
+            self._attr_native_value = coordinator.data.get(register.key)
 
         self._variant_max_current = variant_max_current
         if (
             register.key in {"failsafe_current_a", "set_current_a"}
             and variant_max_current is not None
         ):
-            current_max = self._attr_native_max_value
-            if current_max is None:
-                current_max = float(variant_max_current)
-            self._attr_native_max_value = float(min(current_max, variant_max_current))
+            self._attr_native_max_value = float(min(self.native_max_value, variant_max_current))
 
     def _clamp_to_bounds(self, value: int) -> int:
         """Clamp an integer value to the entity's native min/max."""
@@ -162,18 +153,14 @@ class WebastoNumber(WebastoRegisterEntity, RestoreNumber, NumberEntity):
         await self._async_write_register(int_value)
         self._last_written_value = int_value
         self._attr_native_value = int_value
-        if self.hass is not None:
-            self.async_write_ha_state()
+        self.async_write_ha_state()
         await self.coordinator.async_request_refresh()
 
     def _handle_coordinator_update(self) -> None:
         """Update the native value from coordinator data."""
 
         if self._write_only:
-            if self._last_written_value is not None:
-                self._attr_native_value = self._last_written_value
-            else:
-                self._attr_native_value = None
+            self._attr_native_value = self._last_written_value
         else:
             value = self.get_coordinator_value()
             self._attr_native_value = value
@@ -201,14 +188,12 @@ class WebastoNumber(WebastoRegisterEntity, RestoreNumber, NumberEntity):
                         last_number_data.native_value,
                         self.entity_id,
                     )
-            if self.hass is not None and self.coordinator.config_entry is not None:
+            if self.coordinator.config_entry is not None:
                 self.coordinator.config_entry.async_create_background_task(
                     self.hass,
                     self._async_init_write_only_value(last_number_data),
                     name=f"webasto_next_modbus seed {self.entity_id}",
                 )
-        if self.hass is None:
-            return
         remove = async_dispatcher_connect(
             self.hass,
             SIGNAL_REGISTER_WRITTEN,
@@ -261,8 +246,7 @@ class WebastoNumber(WebastoRegisterEntity, RestoreNumber, NumberEntity):
         int_value = self._clamp_to_bounds(round(value))
         self._last_written_value = int_value
         self._attr_native_value = float(int_value)
-        if self.hass is not None:
-            self.async_write_ha_state()
+        self.async_write_ha_state()
         return True
 
     @callback
@@ -285,8 +269,7 @@ class WebastoNumber(WebastoRegisterEntity, RestoreNumber, NumberEntity):
                 return
         self._last_written_value = int_value
         self._attr_native_value = int_value
-        if self.hass is not None:
-            self.async_write_ha_state()
+        self.async_write_ha_state()
 
 
 class WebastoLedBrightness(WebastoRestEntity, NumberEntity):
@@ -344,16 +327,14 @@ class WebastoLedBrightness(WebastoRestEntity, NumberEntity):
         self._pending_value = int_value
         self._pending_since = pending_started()
         self._attr_native_value = float(int_value)
-        if self.hass is not None:
-            self.async_write_ha_state()
+        self.async_write_ha_state()
 
         try:
             await self.rest_client.set_led_brightness(int_value)
         except (RestClientError, ValueError) as err:
             self._pending_value = None
             self._update_from_rest()
-            if self.hass is not None:
-                self.async_write_ha_state()
+            self.async_write_ha_state()
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="set_led_brightness_failed",
@@ -380,6 +361,7 @@ class WebastoRandomisedDelay(WebastoRestEntity, NumberEntity):
     _attr_mode = NumberMode.BOX
     _attr_native_min_value = 0
     _attr_native_max_value = UNITE_RANDOMISED_DELAY_MAX
+    _attr_device_class = NumberDeviceClass.DURATION
     _attr_native_step = 1
     _attr_native_unit_of_measurement = UnitOfTime.SECONDS
     _attr_entity_category = EntityCategory.CONFIG
@@ -426,16 +408,14 @@ class WebastoRandomisedDelay(WebastoRestEntity, NumberEntity):
         self._pending_value = int_value
         self._pending_since = pending_started()
         self._attr_native_value = float(int_value)
-        if self.hass is not None:
-            self.async_write_ha_state()
+        self.async_write_ha_state()
 
         try:
             await self.rest_client.set_randomised_delay(int_value)
         except (RestClientError, ValueError) as err:
             self._pending_value = None
             self._update_from_rest()
-            if self.hass is not None:
-                self.async_write_ha_state()
+            self.async_write_ha_state()
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="set_randomised_delay_failed",

@@ -18,6 +18,9 @@ FAILURE_ISSUE_THRESHOLD: Final = 3
 CONF_UNIT_ID: Final = "unit_id"
 CONF_SCAN_INTERVAL: Final = "scan_interval"
 CONF_VARIANT: Final = "variant"
+# Learned from DHCP discovery (Next only); stored in entry.data.
+CONF_DHCP_HOSTNAME: Final = "dhcp_hostname"
+CONF_DHCP_MAC: Final = "dhcp_mac"
 CONF_NAME: Final = "name"
 
 # REST API Configuration

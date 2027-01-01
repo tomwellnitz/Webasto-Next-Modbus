@@ -1,6 +1,7 @@
 {
   "title": "Webasto Next / Unite",
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Webasto Next verbinden",
@@ -13,6 +14,15 @@
           "model": "Wallbox-Modell",
           "variant": "Variante",
           "name": "Name (optional)"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname der Wallbox. Am besten eine feste Adresse verwenden (DHCP-Reservierung im Router).",
+          "port": "Modbus-TCP-Port. 502, sofern er an der Wallbox nicht geändert wurde.",
+          "unit_id": "Modbus-Unit-ID. 255, sofern sie an der Wallbox nicht geändert wurde.",
+          "scan_interval": "Wie oft die Live-Daten über Modbus gelesen werden.",
+          "model": "Das Modell bestimmt, welche Register gelesen werden. Ampure Unite und Webasto Unite sind dasselbe Modell.",
+          "variant": "Maximale Ladeleistung der Wallbox. Sie bestimmt den höchsten wählbaren Ladestrom.",
+          "name": "Name der Wallbox in Home Assistant. Leer lassen, um Host und Unit-ID zu verwenden."
         }
       },
       "reconfigure": {
@@ -23,6 +33,12 @@
           "port": "Port",
           "unit_id": "Unit-ID",
           "name": "Name (optional)"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname der Wallbox. Am besten eine feste Adresse verwenden (DHCP-Reservierung im Router).",
+          "port": "Modbus-TCP-Port. 502, sofern er an der Wallbox nicht geändert wurde.",
+          "unit_id": "Modbus-Unit-ID. 255, sofern sie an der Wallbox nicht geändert wurde.",
+          "name": "Name der Wallbox in Home Assistant. Leer lassen, um Host und Unit-ID zu verwenden."
         }
       },
       "reauth_confirm": {
@@ -31,6 +47,20 @@
         "data": {
           "rest_username": "REST-API-Benutzername",
           "rest_password": "REST-API-Passwort"
+        },
+        "data_description": {
+          "rest_username": "Benutzername für die Weboberfläche der Wallbox, meist „admin“.",
+          "rest_password": "Passwort für die Weboberfläche der Wallbox."
+        }
+      },
+      "discovery_confirm": {
+        "title": "Wallbox gefunden",
+        "description": "{name} wurde unter {host} gefunden. Variante auswählen, um sie hinzuzufügen.",
+        "data": {
+          "variant": "Variante"
+        },
+        "data_description": {
+          "variant": "Maximale Ladeleistung der Wallbox. Sie bestimmt den höchsten wählbaren Ladestrom."
         }
       }
     },
@@ -43,7 +73,10 @@
     "abort": {
       "already_configured": "Diese Wallbox ist bereits eingerichtet.",
       "reconfigure_successful": "Die Verbindungseinstellungen wurden aktualisiert.",
-      "reauth_successful": "Die REST-API-Zugangsdaten wurden aktualisiert."
+      "reauth_successful": "Die REST-API-Zugangsdaten wurden aktualisiert.",
+      "cannot_connect": "Die Wallbox hat über Modbus TCP nicht geantwortet.",
+      "already_in_progress": "Diese Wallbox wird bereits eingerichtet.",
+      "not_supported": "Das ist keine Wallbox von Webasto oder Ampure."
     }
   },
   "entity": {
@@ -376,19 +409,22 @@
           "charging_control": "Ladesteuerung (nur Unite)"
         },
         "data_description": {
+          "scan_interval": "Wie oft die Live-Daten über Modbus gelesen werden.",
+          "model": "Das Modell bestimmt, welche Register gelesen werden. Ampure Unite und Webasto Unite sind dasselbe Modell.",
+          "variant": "Maximale Ladeleistung der Wallbox. Sie bestimmt den höchsten wählbaren Ladestrom.",
+          "name": "Name der Wallbox in Home Assistant. Leer lassen, um Host und Unit-ID zu verwenden.",
           "rest_enabled": "Optionale REST API für LED-Helligkeit, Firmware-Info und Diagnose aktivieren.",
           "rest_host": "Leer lassen, um den Modbus-Host zu verwenden. Nur setzen, wenn die Weboberfläche eine andere Adresse hat, zum Beispiel wenn Modbus über ein Gateway läuft. Nur Hostname oder IP-Adresse eingeben, ohne https:// und ohne Port.",
+          "rest_username": "Benutzername für die Weboberfläche der Wallbox, meist „admin“.",
           "rest_password": "Passwort für die Wallbox-Weboberfläche (Benutzer 'admin').",
           "charging_control": "Fügt den Schalter Laden aktiviert hinzu und lässt start_session/stop_session das Laden stoppen und starten. Solange das Laden gestoppt ist, hält die Integration das Stromlimit auf 0 A und schreibt es nach jeder Abfrage erneut. Lass kostenloses Laden eingeschaltet, damit jedes Einstecken eine Sitzung startet. Lass diese Option aus, wenn andere Software (zum Beispiel evcc) den Strom steuert."
         }
       }
     },
     "error": {
-      "invalid_interval": "Intervall liegt außerhalb des unterstützten Bereichs.",
       "rest_password_required": "REST API ist aktiviert, aber es wurde kein Passwort hinterlegt.",
       "rest_cannot_connect": "Verbindung zur REST API fehlgeschlagen. Zugangsdaten und Netzwerk prüfen.",
       "invalid_rest_host": "Nur Hostname oder IP-Adresse eingeben, ohne https://, Port oder Pfad.",
-      "rest_connection_failed": "Verbindung zur REST API fehlgeschlagen. Zugangsdaten und Netzwerk prüfen.",
       "invalid_auth": "Benutzername oder Passwort wurden von der Wallbox abgelehnt."
     }
   },
@@ -410,9 +446,6 @@
     },
     "rest_not_enabled": {
       "message": "Die REST-API ist für diese Wallbox nicht aktiviert."
-    },
-    "rest_not_connected": {
-      "message": "Die REST-API ist nicht verbunden."
     },
     "set_led_brightness_failed": {
       "message": "LED-Helligkeit konnte nicht gesetzt werden: {error}"

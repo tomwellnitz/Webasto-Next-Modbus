@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
@@ -27,6 +27,9 @@ from .const import (
 )
 from .rest_client import AuthenticationError, RestClient, RestClientError, RestData
 
+if TYPE_CHECKING:
+    from . import WebastoConfigEntry
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -42,7 +45,7 @@ class WebastoRestCoordinator(DataUpdateCoordinator[RestData]):
     def __init__(
         self,
         hass: HomeAssistant,
-        config_entry: ConfigEntry,
+        config_entry: WebastoConfigEntry,
         client: RestClient,
         device_slug: str,
         model: str = MODEL_NEXT,
@@ -151,7 +154,9 @@ class WebastoRestCoordinator(DataUpdateCoordinator[RestData]):
         )
 
 
-def build_rest_client(hass: HomeAssistant, entry: ConfigEntry, model: str) -> RestClient | None:
+def build_rest_client(
+    hass: HomeAssistant, entry: WebastoConfigEntry, model: str
+) -> RestClient | None:
     """Return a REST client for the entry, or ``None`` if REST isn't configured."""
 
     options = entry.options

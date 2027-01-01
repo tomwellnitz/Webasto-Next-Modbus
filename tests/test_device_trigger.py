@@ -7,7 +7,9 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.components.device_automation.exceptions import InvalidDeviceAutomationConfig
 from homeassistant.const import CONF_DEVICE_ID, CONF_DOMAIN, CONF_PLATFORM, CONF_TYPE
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.trigger import TriggerInfo
 
 from custom_components.webasto_next_modbus import device_trigger
@@ -137,3 +139,53 @@ async def test_async_fire_device_trigger_emits_dispatch() -> None:
         TRIGGER_CHARGING_STARTED,
         {"foo": "bar"},
     )
+
+
+@pytest.mark.parametrize(
+    "device", [None, SimpleNamespace(identifiers=set()), SimpleNamespace(identifiers={("x", "y")})]
+)
+async def test_other_devices_have_no_triggers(device: object) -> None:
+    registry = MagicMock()
+    registry.async_get.return_value = device
+    config = {
+        CONF_PLATFORM: "device",
+        CONF_DOMAIN: DOMAIN,
+        CONF_DEVICE_ID: "device-id",
+        CONF_TYPE: TRIGGER_CHARGING_STARTED,
+    }
+    with patch(
+        "custom_components.webasto_next_modbus.device_trigger.dr.async_get", return_value=registry
+    ):
+        assert await device_trigger.async_get_triggers(_make_hass(), "device-id") == []
+        with pytest.raises(InvalidDeviceAutomationConfig):
+            await device_trigger.async_attach_trigger(
+                _make_hass(), config, AsyncMock(), MagicMock()
+            )
+
+
+async def test_trigger_only_runs_for_its_own_type(hass: HomeAssistant) -> None:
+    """Other types of the same wallbox and unknown types run nothing."""
+
+    action = AsyncMock()
+    registry = MagicMock()
+    registry.async_get.return_value = SimpleNamespace(identifiers={(DOMAIN, "box")})
+    config = {
+        CONF_PLATFORM: "device",
+        CONF_DOMAIN: DOMAIN,
+        CONF_DEVICE_ID: "device-id",
+        CONF_TYPE: TRIGGER_CHARGING_STARTED,
+    }
+    with patch(
+        "custom_components.webasto_next_modbus.device_trigger.dr.async_get", return_value=registry
+    ):
+        remove = await device_trigger.async_attach_trigger(
+            hass, config, action, {"trigger_data": {"id": "0", "idx": "0", "alias": None}}
+        )
+    async_fire_device_trigger(hass, "box", "no_such_type")
+    async_fire_device_trigger(hass, "box", device_trigger.TRIGGER_CHARGING_STOPPED)
+    await hass.async_block_till_done()
+    action.assert_not_called()
+    async_fire_device_trigger(hass, "box", TRIGGER_CHARGING_STARTED)
+    await hass.async_block_till_done()
+    action.assert_called_once()
+    remove()

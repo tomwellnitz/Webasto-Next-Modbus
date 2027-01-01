@@ -4,11 +4,8 @@
     'config_entry': dict({
       'data': dict({
         'host': '**REDACTED**',
-        'model': 'next',
         'port': 502,
-        'scan_interval': 10,
         'unit_id': 255,
-        'variant': '22kw',
       }),
       'options': dict({
         'charging_control': True,
@@ -19,7 +16,7 @@
         'scan_interval': 10,
         'variant': '22kw',
       }),
-      'version': '1.3',
+      'version': '1.4',
     }),
     'registers': dict({
       'active_power_l1_w': 0,
@@ -105,11 +102,8 @@
     'config_entry': dict({
       'data': dict({
         'host': '**REDACTED**',
-        'model': 'unite',
         'port': 502,
-        'scan_interval': 10,
         'unit_id': 255,
-        'variant': '22kw',
       }),
       'options': dict({
         'charging_control': True,
@@ -120,7 +114,7 @@
         'scan_interval': 10,
         'variant': '22kw',
       }),
-      'version': '1.3',
+      'version': '1.4',
     }),
     'registers': dict({
       'active_power_l1_w': 0,
@@ -3310,7 +3304,7 @@
     'object_id_base': 'Randomised start delay',
     'options': dict({
     }),
-    'original_device_class': None,
+    'original_device_class': <NumberDeviceClass.DURATION: 'duration'>,
     'original_icon': None,
     'original_name': 'Randomised start delay',
     'platform': 'webasto_next_modbus',
@@ -3325,6 +3319,7 @@
 # name: test_entities[unite][number.wallbox_randomised_start_delay-state]
   StateSnapshot({
     'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'duration',
       <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Wallbox Randomised start delay',
       <NumberEntityCapabilityAttribute.MAX: 'max'>: 1800,
       <NumberEntityCapabilityAttribute.MIN: 'min'>: 0,

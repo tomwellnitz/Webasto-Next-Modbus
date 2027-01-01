@@ -20,7 +20,7 @@ On the Unite, the diagnostic sensor *Applied current limit* shows the charging c
 
 The Unite has no start/stop command. Turn on the *Charging control* option (Configure on the integration) to get the *Charging enabled* switch, and to let the `start_session` and `stop_session` actions stop and start charging. The option is off by default. Leave it off if other software (for example evcc) controls the charging current. Keep free charging on, so that each plug-in starts a session. See [Unite charging control](unite-charging-control.md) for the tests on firmware 3.187.
 
-- Turn the switch off to stop charging. The integration sets the charging current limit to 0 A and keeps it there. The wallbox can change the limit by itself, for example to 6 A when a car is connected without a session, or to its default current for about 1 s after an OCPP restart. The integration then writes 0 A again at the next poll, so a car can charge for up to one scan interval.
+- Turn the switch off to stop charging. The integration sets the charging current limit to 0 A and keeps it there. The wallbox can change the limit by itself, for example to 6 A when a car is connected without a session, or to its default current for about 1 s after an OCPP restart. The integration then writes 0 A again at the next poll, so a car can charge for up to one update interval.
 - While the switch is off, a new charging current limit (from the number entity, the `set_current` action or a blueprint) is kept but not sent. Charging does not start. The integration writes a debug log entry for each kept limit.
 - `stop_session` also stops charging, like a session on the Next: the hold ends when the car is unplugged, and the integration writes the last requested limit back as it is, also 0 A (for example from a solar automation). The switch shows off until then. The hold also ends when the session ended between two polls (a new session end time, or the session energy drops), for example when you unplug and plug in again within one poll or while Home Assistant is offline. With no car connected, `stop_session` does nothing, as on the Next. If you turn the switch off during such a hold, the hold stays after the unplug.
 - Turn the switch on (or call `start_session`) to charge again. When nothing is held, this writes nothing, so a limit set elsewhere stays. The integration writes the last requested limit, or the limit the wallbox had before the stop. If neither is known or it is below 6 A, it writes the maximum current of the variant. Right after you turn on the option, a resume can come back at 6 A or at the fail-safe current, because the Unite sets these values by itself: set the charging current once in Home Assistant to prevent this.
@@ -66,9 +66,38 @@ All actions are in the `webasto_next_modbus` domain. With a single wallbox, `con
 
 Examples are in [Automations](automations.md#yaml-examples).
 
+## Options
+
+Under ⋮ → **Configure** on the entry:
+
+| Option | |
+| :--- | :--- |
+| Update interval (seconds) | How often the live data is read over Modbus. `10` by default. |
+| Wallbox model | *Webasto Next* or *Webasto / Ampure Unite*. Decides which registers are read, so a wrong model shows wrong values or `0`. |
+| Variant | 11 kW (up to 16 A) or 22 kW (up to 32 A). Limits the charging current you can set. |
+| Name (optional) | Name of the wallbox in Home Assistant. Empty: host and unit ID. |
+| Enable REST API | Adds the [REST API entities](#over-the-rest-api-when-enabled). Needs the login below. |
+| REST API host (optional) | Only if the web interface has a different address than Modbus, for example behind a Modbus gateway. Hostname or IP address, without `https://` or a port. |
+| REST API Username / Password | Login of the wallbox web interface; the user is usually `admin`. |
+| Charging control (Unite only) | Adds the *Charging enabled* switch and makes `start_session` and `stop_session` work on the Unite. Off by default; leave it off if other software controls the current. |
+
+Host, port, unit ID and name can be changed under ⋮ → **Reconfigure**.
+
+## Discovery
+
+| | Next | Unite |
+| :--- | :--- | :--- |
+| New wallbox | By its hostname, which starts with `NEXT-WS` | By a MAC address of its maker Vestel; the wallbox must then report the brand Webasto or Ampure over Modbus |
+| New IP address of a wallbox you already added | By its MAC address | By its MAC address |
+
+- Home Assistant sees the wallbox when it asks the router for an address. This needs Home Assistant's DHCP discovery, which is on by default.
+- A new wallbox is offered only if it answers over Modbus TCP with the default port `502` and unit ID `255`. While another Modbus client such as evcc is connected, it is not.
+- **The discovery of a new Unite is not confirmed on a real wallbox.** That a Unite uses one of Vestel's own MAC address ranges is an assumption. If yours is not found, add it by hand; [tell us](https://github.com/tomwellnitz/Webasto-Next-Modbus/issues) the first six digits of its MAC address and its hostname from your router, without the rest of the MAC address or a serial number.
+- The IP address is followed only if you entered an IP address as host, and after Home Assistant has seen the wallbox once at that address. A separate *REST API host* is not changed.
+
 ## Data updates
 
-- **Modbus** values are read every **10 seconds**. Change it under ⋮ → **Configure** → *Scan interval*.
+- **Modbus** values are read every **10 seconds**. Change it under ⋮ → **Configure** → *Update interval*.
 - **REST API** values are read every **60 seconds**, independently of Modbus, so a slow web interface never delays the charging data. On the Next, firmware, MAC addresses, counters and LED brightness are re-read every 5 minutes and right after a change.
 - **Keep-alive:** the wallbox drops to its fail-safe current when nobody writes to it for the fail-safe timeout. The integration writes a keep-alive every half of that timeout (at most every 30 s), so this never happens while Home Assistant is running.
 - **When the wallbox is offline**, the entities become *unavailable* (except *Connected*) and come back by themselves. After a few failed polls in a row, a repair issue appears under **Settings → System → Repairs**; it disappears once the wallbox answers again.

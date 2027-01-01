@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
@@ -16,6 +17,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
+    CONF_DHCP_HOSTNAME,
+    CONF_DHCP_MAC,
     DOMAIN,
     FAILURE_ISSUE_THRESHOLD,
     MODEL,
@@ -41,6 +44,9 @@ from .hub import (
     WebastoModbusDeviceError,
     WebastoModbusError,
 )
+
+if TYPE_CHECKING:
+    from . import WebastoConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -99,7 +105,7 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         bridge: ModbusBridge,
         update_interval: timedelta,
         device_slug: str,
-        config_entry: ConfigEntry | None = None,
+        config_entry: WebastoConfigEntry | None = None,
         device_model_name: str = MODEL,
         model: str = MODEL_NEXT,
         charging_fallback_current: int | None = None,
@@ -194,8 +200,53 @@ class WebastoDataCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             await self._async_update_charging_hold(data)
             # After the hold, so its 0 A write never waits behind these reads.
             self._start_identity_read()
+            self._async_learn_mac()
 
             return data
+
+    @callback
+    def _async_learn_mac(self) -> None:
+        """Remember the wallbox's MAC address, as Home Assistant's DHCP discovery saw it.
+
+        With the MAC on the device page, Home Assistant reports a new IP
+        address of the wallbox to the config flow (``registered_devices`` in
+        the manifest). Works for every model, without the REST API. Called
+        after a successful poll, so the address really is the wallbox's.
+        """
+
+        entry = self.config_entry
+        if (
+            entry is None
+            or CONF_DHCP_MAC in entry.data
+            or "dhcp" not in self.hass.config.components
+        ):
+            return
+        # Imported here: its requirements are only installed where DHCP
+        # discovery is set up.
+        from homeassistant.components.dhcp.helpers import async_discovered_service_info
+
+        try:
+            host = ipaddress.ip_address(entry.data[CONF_HOST])
+        except ValueError:
+            return  # A hostname follows the wallbox through DNS.
+        found = [
+            info
+            for info in async_discovered_service_info(self.hass)
+            if ipaddress.ip_address(info.ip) == host
+        ]
+        # Two devices with this address: one is out of date, so wait.
+        if len(found) != 1:
+            return
+        mac = dr.format_mac(found[0].macaddress)
+        self.hass.config_entries.async_update_entry(
+            entry,
+            data={**entry.data, CONF_DHCP_MAC: mac, CONF_DHCP_HOSTNAME: found[0].hostname},
+        )
+        dr.async_get(self.hass).async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, self._device_slug)},
+            connections={(dr.CONNECTION_NETWORK_MAC, mac)},
+        )
 
     async def _async_update_charging_hold(self, data: dict[str, Any]) -> None:
         """End a stop_session hold after an unplug, else keep a paused Unite at 0 A.

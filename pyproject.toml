@@ -33,7 +33,7 @@ branch = true
 
 [tool.coverage.report]
 # CI fails below this line/branch coverage; raise it as coverage improves.
-fail_under = 80
+fail_under = 95
 show_missing = true
 skip_covered = true
 
@@ -136,7 +136,7 @@ dev = [
 ]
 
 [tool.deptry]
-extend_exclude = ["scripts"]
+extend_exclude = ["scripts", "\\.claude"]
 
 [tool.deptry.per_rule_ignores]
 DEP003 = ["custom_components"]

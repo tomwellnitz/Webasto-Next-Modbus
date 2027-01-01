@@ -34,6 +34,8 @@ uv run pytest tests/test_snapshots.py --snapshot-update   # after intended entit
 
 The model (`MODEL_NEXT` / `MODEL_UNITE`, chosen in the config flow) changes the register layout: the Unite has telemetry on input registers, some rescaled or wider registers, a three-phase switch (register 405, firmware-dependent) and no session command (5006). Always get registers through `get_sensor_registers(model)` and its siblings in `const.py`, never from `SENSOR_REGISTERS` directly. The REST API differs too (`rest_client._is_unite`): LED brightness (Next) vs. LED dimming level and randomised delay (Unite). Any new feature must state which model it applies to, and tests should cover both (`make_config_entry(model=...)` in `tests/conftest.py`; the snapshot tests run for both models).
 
+Discovery: the Next by hostname, the Unite by Vestel MAC prefixes plus its brand over Modbus. No MAC address or hostname of a real Unite is known; when a user reports one, check `VESTEL_MAC_PREFIXES` in `config_flow.py` and the `dhcp` matchers in `manifest.json` (a test keeps them in step).
+
 ## Adding an entity
 
 1. Modbus: add a `RegisterDefinition` to the right tuple in `const.py` (`SENSOR_REGISTERS`, `NUMBER_REGISTERS`, `BUTTON_REGISTERS`, `CONTROL_REGISTERS`) and check the Unite overrides/skips below it. REST: add the field to `rest_client.py` and an entity subclassing `WebastoRestEntity`.
@@ -84,6 +86,7 @@ Use these without being asked; the maintainer does not keep track of them.
 - **New issue or PR, or a new push to one:** assess it with the `triage` skill (it runs `/code-review` at the right level). Draft replies; post only when the maintainer says so.
 - **The maintainer approves a merge:** follow the `merge-pr` skill (credit, fork push, run approvals, squash merge, thanks).
 - **Release:** follow the Release Playbook in `docs/development.md`. Bundle merged PRs into one release instead of releasing each one, and keep any hold you promised a contributor.
+- **Before a release, or when Home Assistant changes the quality scale rules:** re-assess the integration with the `quality-scale` skill.
 - **While a session works on contributor PRs:** run `./scripts/watch-repo.sh` with the Monitor tool (30 minutes, re-arm on expiry) and check each event right away. Stop re-arming after an hour without events or without an answer from the maintainer, and say so.
 - **After editing `AGENTS.md` or a skill, or when a new Claude model ships:** run `/claude-api prompt-audit`.
 

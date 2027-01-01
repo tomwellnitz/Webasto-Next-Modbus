@@ -39,6 +39,7 @@ from custom_components.webasto_next_modbus.rest_client import (
     ConnectionError,
     HttpRequestError,
     RestClient,
+    RestClientError,
     RestData,
     _token_lifetime,
 )
@@ -609,3 +610,65 @@ async def test_concurrent_401s_share_one_failed_relogin(
 
     assert all(isinstance(result, AuthenticationError) for result in results)
     assert logins == 2
+
+
+# --------------------------------------------------------------------------- #
+# Writes and broken answers
+# --------------------------------------------------------------------------- #
+
+
+async def test_next_writes_send_configuration_updates(
+    client: RestClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.post(f"{BASE}/login", json={"access_token": "t"}, headers=JSON)
+    aioclient_mock.post(f"{BASE}/configuration-updates", text="ok")
+
+    await client.set_led_brightness(80)
+    await client.set_free_charging_tag_id("TAG")
+
+    sent = [call[2][0] for call in aioclient_mock.mock_calls if "updates" in str(call[1])]
+    assert [(field["fieldKey"], field["value"]) for field in sent] == [
+        ("led-brightness", 80),
+        ("free-charging-alais", "TAG"),
+    ]
+    with pytest.raises(ValueError, match="0-100"):
+        await client.set_led_brightness(101)
+
+
+async def test_login_errors_that_are_not_about_the_password(
+    client: RestClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.post(f"{BASE}/login", status=503)
+    with pytest.raises(ConnectionError, match="503"):
+        await client.connect()
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(f"{BASE}/login", text="<html>", headers=JSON)
+    with pytest.raises(RestClientError, match="invalid response"):
+        await client.connect()
+
+
+async def test_rejected_and_broken_answers(
+    client: RestClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.post(f"{BASE}/login", json={"access_token": "t"}, headers=JSON)
+    aioclient_mock.post(f"{BASE}/configuration-updates", status=422, text="bad value")
+    with pytest.raises(HttpRequestError, match="bad value"):
+        await client.set_led_brightness(1)
+    aioclient_mock.get(f"{BASE}/sections/system", text="<html>", headers=JSON)
+    with pytest.raises(RestClientError, match="invalid response"):
+        await client._get_section("system")
+    aioclient_mock.get(f"{BASE}/current-errors", json=["E1", {"errorCode": "E2"}], headers=JSON)
+    assert await client._get_current_errors() == ["E1", "E2"]
+
+
+async def test_restart_reports_an_unreachable_wallbox(
+    client: RestClient, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Only a connection dropped by the restart itself counts as success."""
+
+    aioclient_mock.post(f"{BASE}/login", json={"access_token": "t"}, headers=JSON)
+    aioclient_mock.post(
+        f"{BASE}/custom-actions/restart-system", exc=aiohttp.ClientConnectionError("refused")
+    )
+    with pytest.raises(ConnectionError):
+        await client.restart_system()
